@@ -14,7 +14,7 @@ Fantasy cycling team optimisation for velogames.com. Scrapes rider data from Vel
 
 **Config & utilities:** `race_helpers.jl` (RaceInfo/RaceConfig/RenderConfig), `utilities.jl` (name normalisation, sentinel constants)
 
-**Scripts:** `render_predictor.jl` (one-day), `render_assessor.jl` (team assessment), `render_stagerace.jl` (grand tours), `render_backtesting.jl` (validation), `render_reports.jl` (retired), `league_eval.jl` (offline eval), `ingest.jl` (PCS archival), `ingest_league.jl`, `auto_publish.jl/sh` (unattended publishing), utility scripts for archival maintenance
+**Scripts:** `render_predictor.jl` (one-day), `render_assessor.jl` (team assessment), `render_stagerace.jl` (grand tours), `render_backtesting.jl` (validation), `render_reports.jl` (retired), `league_eval.jl` (offline eval), `season_retro.jl` (season gap decomposition + phantom league), `ingest.jl` (PCS archival), `ingest_league.jl`, `auto_publish.jl/sh` (unattended publishing), utility scripts for archival maintenance
 
 ## Key functions
 
