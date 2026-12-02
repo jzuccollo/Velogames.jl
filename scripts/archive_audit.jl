@@ -28,7 +28,7 @@ using Printf
 function report(root::String)
     a = audit_archive(; archive_dir = root)
 
-    println("Archive: $root\n")
+    println("Archive: ", use_postgres() ? "PostgreSQL" : root, "\n")
     @printf("%-24s %7s %7s %10s\n", "type", "races", "files", "rows")
     for c in a.counts
         @printf("%-24s %7d %7d %10d\n", c.data_type, c.races, c.files, c.rows)
@@ -66,14 +66,16 @@ function report(root::String)
     length(a.missing_provenance) > 5 &&
         println("  … and $(length(a.missing_provenance) - 5) more")
 
-    manifest_ok = archive_manifest_matches(; archive_dir = root)
+    if !use_postgres()
+        manifest_ok = archive_manifest_matches(; archive_dir = root)
+        println(
+            "\n_manifest.toml: ",
+            manifest_ok ? "matches ARCHIVE_TYPES" :
+            "MISSING OR STALE — run with --write-manifest",
+        )
+    end
     println(
-        "\n_manifest.toml: ",
-        manifest_ok ? "matches ARCHIVE_TYPES" :
-        "MISSING OR STALE — run with --write-manifest",
-    )
-    println(
-        "_races.toml:    ",
+        use_postgres() ? "\nraces table:    " : "_races.toml:    ",
         race_catalogue_matches(; archive_dir = root) ? "matches the race catalogue" :
         "MISSING OR STALE — run with --write-races",
     )
@@ -84,7 +86,11 @@ function main(args)
     root = archive_dir()
     wrote = false
     if "--write-manifest" in args
-        println("Wrote ", write_archive_manifest(; archive_dir = root))
+        if use_postgres()
+            println(stderr, "_manifest.toml is retired under PostgreSQL; nothing written.")
+        else
+            println("Wrote ", write_archive_manifest(; archive_dir = root))
+        end
         wrote = true
     end
     if "--write-races" in args

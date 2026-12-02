@@ -783,9 +783,12 @@ function derive_league_winners(
     year::Integer,
     league_id::AbstractString;
     min_age_hours::Real = 24,
-    now::DateTime = Dates.now(),
+    now::Union{DateTime,Nothing} = nothing,
     archive_dir::String = archive_dir(),
 )
+    now_local = now === nothing ? Dates.now() : now
+    now_utc = now === nothing ? Dates.now(UTC) : now
+
     recorded = league_winners_frame(game_slug, year, league_id; archive_dir = archive_dir)
     have = Set(String.(recorded.pcs_slug))
 
@@ -798,7 +801,8 @@ function derive_league_winners(
                 league_id,
                 have,
                 min_age_hours,
-                now,
+                now_local,
+                now_utc,
             )
         end
         return DataFrame()
@@ -815,7 +819,7 @@ function derive_league_winners(
             dates,
             have,
             min_age_hours,
-            now,
+            now_local,
             archive_dir,
         )
     elseif series == "grand_tour"
@@ -848,7 +852,8 @@ function _derive_winners_from_league_tables(
     league_id::AbstractString,
     have::Set{String},
     min_age_hours::Real,
-    now::DateTime,
+    now_local::DateTime,
+    now_utc::DateTime = Dates.now(UTC),
 )
     state = db_league_current_state(game_slug, year, league_id)
     (state === nothing || isempty(state.standings)) && return DataFrame()
@@ -862,7 +867,7 @@ function _derive_winners_from_league_tables(
             (isempty(slug) || slug in seen) && continue
             deadline = get(state.deadlines, g.race_number[1], nothing)
             deadline === nothing && continue
-            (now - deadline) / Hour(1) < min_age_hours && continue
+            (now_local - deadline) / Hour(1) < min_age_hours && continue
             row = _winner_row(g, slug, year, snap_date)
             row === nothing && continue
             push!(rows, row)
@@ -877,7 +882,7 @@ function _derive_winners_from_league_tables(
             return DataFrame()
         end
         slug in have && return DataFrame()
-        (now - state.latest_ts) / Hour(1) < min_age_hours && return DataFrame()
+        (now_utc - state.latest_ts) / Hour(1) < min_age_hours && return DataFrame()
         isempty(state.catalogue_nums) && return DataFrame()
         if !isempty(setdiff(state.catalogue_nums, Set(Int.(state.standings.race_number))))
             @info "skip $slug $year: not all $(length(state.catalogue_nums)) races of the current catalogue are scored"

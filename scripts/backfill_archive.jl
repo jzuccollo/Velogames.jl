@@ -146,6 +146,7 @@ function rekey_vg_results(years)
             fixed_rows += length(rows)
             fixed_files += 1
             RUN || continue
+            use_postgres() && error("--rekey --run is a legacy Arrow-file repair; use SQL under PostgreSQL")
             for i in rows
                 df.riderkey[i] = createkey(String(df.rider[i]))
             end
@@ -200,6 +201,7 @@ function repair_predictions(years)
         )
 
         RUN || continue
+        use_postgres() && error("--repair-predictions --run is a legacy Arrow-file repair; use SQL under PostgreSQL")
         # Arrow.write, not save_race_snapshot: the frame is still short of the
         # three model columns, and the guard would rightly refuse it. Provenance
         # is stamped because this file *is* new — a join performed today over an

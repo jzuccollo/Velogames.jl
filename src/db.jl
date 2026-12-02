@@ -69,7 +69,8 @@ Return the active storage backend: `:postgres` (unconditional in live usage),
 or `:arrow` only when `VELOGAMES_ARCHIVE` is explicitly set in the environment
 (e.g. unit tests targeting a scratch directory).
 """
-storage_backend()::Symbol = haskey(ENV, "VELOGAMES_ARCHIVE") ? :arrow : :postgres
+storage_backend()::Symbol =
+    isempty(strip(get(ENV, "VELOGAMES_ARCHIVE", ""))) ? :postgres : :arrow
 
 """Whether archive reads and writes should use PostgreSQL."""
 use_postgres()::Bool = storage_backend() === :postgres
@@ -159,6 +160,7 @@ function db_transaction(f::Function, conn::LibPQ.Connection = get_db_connection(
         try
             LibPQ.execute(conn, "ROLLBACK")
         catch
+            close_db_connection!()
         end
         rethrow()
     end
@@ -1142,6 +1144,9 @@ function save_predictions(
     detail::AbstractString = "",
 )::Int64
     spec = ARCHIVE_TYPES["predictions"]
+    nrow(df) > 0 || error(
+        "save_predictions: refusing to write an empty predictions frame for $pcs_slug $year (stage=$stage)",
+    )
     if stage == 0
         missing_cols = missing_mandatory_columns("predictions", df)
         isempty(missing_cols) || error(
@@ -2398,6 +2403,7 @@ Upsert `CLASSICS_RACES_2026`, `_STAGE_RACE_VG_SLUGS`/`GRAND_TOUR_RACES`, and
 """
 function db_sync_race_catalogue()::String
     db_transaction() do conn
+        valid_years = [Int(from_year) for (from_year, _) in VG_CLASSICS_SLUGS]
         for (from_year, slug) in VG_CLASSICS_SLUGS
             LibPQ.execute(
                 conn,
@@ -2409,6 +2415,12 @@ function db_sync_race_catalogue()::String
                 [Int(from_year), String(slug)],
             )
         end
+        LibPQ.execute(
+            conn,
+            "DELETE FROM season_game_slugs WHERE series_type = 'classics' AND NOT (from_year = ANY(\$1))",
+            [valid_years],
+        )
+        valid_slugs = String[]
         race_sql = """
         INSERT INTO races (pcs_slug, name, squash, format, category, race_date, vg_game_slug, n_stages, month)
         VALUES (\$1, \$2, \$3, \$4, \$5, \$6, \$7, \$8, \$9)
@@ -2419,6 +2431,7 @@ function db_sync_race_catalogue()::String
             month = EXCLUDED.month
         """
         for r in CLASSICS_RACES_2026
+            push!(valid_slugs, r.pcs_slug)
             LibPQ.execute(
                 conn,
                 race_sql,
@@ -2436,6 +2449,7 @@ function db_sync_race_catalogue()::String
             )
         end
         for slug in sort(collect(keys(_STAGE_RACE_VG_SLUGS)))
+            push!(valid_slugs, slug)
             gt_idx = findfirst(gt -> gt.pcs_slug == slug, GRAND_TOUR_RACES)
             gt = gt_idx === nothing ? nothing : GRAND_TOUR_RACES[gt_idx]
             name = gt === nothing ? titlecase(replace(slug, "-" => " ")) : gt.name
@@ -2455,6 +2469,11 @@ function db_sync_race_catalogue()::String
                 ],
             )
         end
+        LibPQ.execute(
+            conn,
+            "DELETE FROM races WHERE NOT (pcs_slug = ANY(\$1))",
+            [valid_slugs],
+        )
     end
     return "postgres:races+season_game_slugs"
 end

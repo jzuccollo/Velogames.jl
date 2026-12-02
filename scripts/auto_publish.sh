@@ -42,13 +42,15 @@ main() {
     DRY_RUN=
     MIN_AGE_ARG=
     REDRIVE_ARG=
+    YEAR_ARG=
     for arg in "$@"; do
         case "$arg" in
             --dry-run)         DRY_RUN=1 ;;
             --min-age-hours=*) MIN_AGE_ARG="$arg" ;;
             --redrive=*)       REDRIVE_ARG="$arg" ;;
+            --year=*)          YEAR_ARG="$arg" ;;
             *)
-                echo "auto_publish.sh: unrecognised argument $arg (known: --dry-run, --min-age-hours=N, --redrive=PCS_SLUG)" >&2
+                echo "auto_publish.sh: unrecognised argument $arg (known: --dry-run, --min-age-hours=N, --redrive=PCS_SLUG, --year=YYYY)" >&2
                 exit 2
                 ;;
         esac
@@ -132,7 +134,7 @@ main() {
     fi
 
     echo "--- deriving league winners ---"
-    NEW="$(jl auto_publish.jl ${DRY_RUN:+--dry-run} ${MIN_AGE_ARG:+"$MIN_AGE_ARG"} ${REDRIVE_ARG:+"$REDRIVE_ARG"})"
+    NEW="$(jl auto_publish.jl ${DRY_RUN:+--dry-run} ${MIN_AGE_ARG:+"$MIN_AGE_ARG"} ${REDRIVE_ARG:+"$REDRIVE_ARG"} ${YEAR_ARG:+"$YEAR_ARG"})"
     status=$?
     if [ $status -ne 0 ]; then
         echo "auto_publish.jl failed (exit $status); aborting." >&2

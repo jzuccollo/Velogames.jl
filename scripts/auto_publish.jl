@@ -37,6 +37,7 @@ function main(args)
     dry_run = false
     min_age_hours = 24.0
     redrive = ""
+    redrive_year::Union{Int,Nothing} = nothing
     for arg in args
         if arg == "--dry-run"
             dry_run = true
@@ -44,9 +45,11 @@ function main(args)
             min_age_hours = parse(Float64, split(arg, "="; limit = 2)[2])
         elseif startswith(arg, "--redrive=")
             redrive = String(split(arg, "="; limit = 2)[2])
+        elseif startswith(arg, "--year=")
+            redrive_year = parse(Int, split(arg, "="; limit = 2)[2])
         else
             error(
-                "auto_publish.jl: unrecognised argument $(repr(arg)); known arguments are --dry-run, --min-age-hours=N and --redrive=PCS_SLUG",
+                "auto_publish.jl: unrecognised argument $(repr(arg)); known arguments are --dry-run, --min-age-hours=N, --redrive=PCS_SLUG and --year=YYYY",
             )
         end
     end
@@ -59,18 +62,31 @@ function main(args)
     if !isempty(redrive)
         gone = 0
         for l in leagues
-            n = if dry_run
-                nrow(
-                    filter(
-                        r -> String(r.pcs_slug) == redrive,
-                        Velogames.league_winners_frame(l.game_slug, l.year, l.league_id),
-                    ),
+            (redrive_year !== nothing && l.year != redrive_year) && continue
+            existing = filter(
+                r -> String(r.pcs_slug) == redrive,
+                Velogames.league_winners_frame(l.game_slug, l.year, l.league_id),
+            )
+            isempty(existing) && continue
+            has_seeded = any(
+                ismissing(d) || isempty(String(d)) for d in existing.snapshot_date
+            )
+            if has_seeded
+                if redrive_year === nothing
+                    @warn "redrive: skipping seeded row for $redrive $(l.year) in $(l.game_slug)/$(l.league_id) (pass --year=$(l.year) to inspect)"
+                    continue
+                end
+                error(
+                    "redrive: $redrive $(l.year) in $(l.game_slug)/$(l.league_id) is a seeded row (no snapshot_date) and cannot be redriven.",
                 )
+            end
+            n = if dry_run
+                nrow(existing)
             else
                 remove_league_winner(redrive, l.game_slug, l.year, l.league_id)
             end
             n > 0 &&
-                @info "redrive: dropped $n recorded winner(s) for $redrive from $(l.game_slug) $(l.year)/$(l.league_id)"
+                @info "redrive: $(dry_run ? "would drop" : "dropped") $n recorded winner(s) for $redrive from $(l.game_slug) $(l.year)/$(l.league_id)"
             gone += n
         end
         gone == 0 && @info "redrive: nothing recorded for $redrive; deriving as usual"
