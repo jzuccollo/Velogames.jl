@@ -223,8 +223,8 @@ function prefetch_race_data(
     _needs_offline_scope() && return with_offline() do
         prefetch_race_data(race; vg_racelists, cache_config, force_refresh)
     end
-    # --- 1. Fetch actual PCS results (ground truth) ---
-    actual_df = getpcs_race_results(
+    # --- 1. Fetch actual PCS results (ground truth; archive/Postgres first) ---
+    actual_df = _pcs_results_archive_first(
         race.pcs_slug,
         race.year;
         cache_config = cache_config,
@@ -1316,7 +1316,8 @@ function prefetch_stage_race_data(
         ("oracle_points", points_oracle_df),
         ("oracle_kom", kom_oracle_df),
     )
-        mdf !== nothing && :rider in propertynames(mdf) &&
+        mdf !== nothing &&
+            :rider in propertynames(mdf) &&
             rematch_riderkeys!(mdf, riders; source, race = pcs_slug, year)
     end
 
@@ -1962,13 +1963,9 @@ function prefetch_oneday_backtest_data(
     # Surname-rematch market frames once, as `prefetch_stage_race_data` does
     # (see the note there on call-order dependence).
     for (source, mdf) in (("odds", rd.odds_df), ("oracle", rd.oracle_df))
-        mdf !== nothing && :rider in propertynames(mdf) && rematch_riderkeys!(
-            mdf,
-            riders;
-            source,
-            race = race.pcs_slug,
-            year = race.year,
-        )
+        mdf !== nothing &&
+            :rider in propertynames(mdf) &&
+            rematch_riderkeys!(mdf, riders; source, race = race.pcs_slug, year = race.year)
     end
 
     totals = _oneday_vg_totals_asof(race.pcs_slug, race.year; cache_config, archive_dir)

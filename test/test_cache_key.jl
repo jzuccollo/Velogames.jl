@@ -7,7 +7,8 @@
     @test collect(keys(a)) == reverse(collect(keys(b)))
     @test Velogames.cache_key(url, a) == Velogames.cache_key(url, b)
     @test Velogames.cache_key(url, d) == Velogames.cache_key(url, a)
-    @test Velogames.cache_key(url, d) != Velogames.cache_key(url, Dict("slug" => "x", "year" => "2025"))
+    @test Velogames.cache_key(url, d) !=
+          Velogames.cache_key(url, Dict("slug" => "x", "year" => "2025"))
 end
 
 @testset "cache_key reproduces keys written under Julia 1.12" begin

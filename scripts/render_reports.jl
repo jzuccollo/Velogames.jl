@@ -330,7 +330,9 @@ keyed to match `vg_keys`, or `nothing` if unavailable."""
 function load_abandons(pcs_slug, year, vg_keys)
     df = load_race_snapshot("pcs_abandons", pcs_slug, year)
     df === nothing && return nothing
-    return Dict(_vg_key(r.rider, r.riderkey, vg_keys) => r.abandon_stage for r in eachrow(df))
+    return Dict(
+        _vg_key(r.rider, r.riderkey, vg_keys) => r.abandon_stage for r in eachrow(df)
+    )
 end
 
 """Warn about scoring riders the PCS archives can't account for — present in neither the
@@ -572,9 +574,8 @@ function report_html(;
 )
     completeness = race_completeness(pcs_slug, year)
     if !has_required_data(completeness)
-        missing_types = [
-            r.data_type for r in eachrow(completeness.types) if r.required && !r.present
-        ]
+        missing_types =
+            [r.data_type for r in eachrow(completeness.types) if r.required && !r.present]
         @warn "Not rendering $pcs_slug $year: the archive is missing $(join(missing_types, ", ")). Run scripts/ingest.jl --race=$pcs_slug --year=$year."
         return nothing
     end
@@ -893,9 +894,8 @@ function stage_race_report_html(;
 )
     completeness = race_completeness(pcs_slug, year)
     if !has_required_data(completeness)
-        missing_types = [
-            r.data_type for r in eachrow(completeness.types) if r.required && !r.present
-        ]
+        missing_types =
+            [r.data_type for r in eachrow(completeness.types) if r.required && !r.present]
         @warn "Not rendering $pcs_slug $year: the archive is missing $(join(missing_types, ", ")). Run scripts/ingest.jl --race=$pcs_slug --year=$year."
         return nothing
     end
@@ -2382,7 +2382,10 @@ function main()
     # existing HTML has already been deleted.
     pending = pending_races(years)
     if !isempty(pending)
-        println(stderr, "\nERROR: $(length(pending)) race(s) with a recorded league winner have no archived results:")
+        println(
+            stderr,
+            "\nERROR: $(length(pending)) race(s) with a recorded league winner have no archived results:",
+        )
         for (slug, yr) in pending
             println(stderr, "  $slug $yr")
         end

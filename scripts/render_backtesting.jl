@@ -492,14 +492,8 @@ write(
     "<p>Mean |shift| is how far each signal moves the posterior mean (on a z-score scale) averaged across riders. A larger shift means the signal has more influence on the final prediction. Signals with very small shifts (< 0.1) are adding complexity without meaningfully changing predictions. Note that the historical backtest lacks market signals (odds, oracle), so only non-market signals appear here.</p>\n",
 )
 
-shift_keys = [
-    :shift_pcs,
-    :shift_vg,
-    :shift_history,
-    :shift_vg_history,
-    :shift_oracle,
-    :shift_odds,
-]
+shift_keys =
+    [:shift_pcs, :shift_vg, :shift_history, :shift_vg_history, :shift_oracle, :shift_odds]
 shift_labels = Dict(
     :shift_pcs => "PCS seasons",
     :shift_vg => "VG season points",
@@ -2112,11 +2106,20 @@ write(
 # Curated major classics, bounded so the champion's per-edition resampling stays
 # tractable in a report render.
 oneday_slugs = [
-    "omloop-het-nieuwsblad", "kuurne-brussel-kuurne", "strade-bianche",
-    "milano-sanremo", "classic-brugge-de-panne", "e3-harelbeke",
-    "gent-wevelgem", "dwars-door-vlaanderen", "ronde-van-vlaanderen",
-    "paris-roubaix", "amstel-gold-race", "la-fleche-wallonne",
-    "liege-bastogne-liege", "il-lombardia",
+    "omloop-het-nieuwsblad",
+    "kuurne-brussel-kuurne",
+    "strade-bianche",
+    "milano-sanremo",
+    "classic-brugge-de-panne",
+    "e3-harelbeke",
+    "gent-wevelgem",
+    "dwars-door-vlaanderen",
+    "ronde-van-vlaanderen",
+    "paris-roubaix",
+    "amstel-gold-race",
+    "la-fleche-wallonne",
+    "liege-bastogne-liege",
+    "il-lombardia",
 ]
 
 # Not `backtest_years` (the historical-backtest window, 2023–2025): 2026 is the
@@ -2143,9 +2146,7 @@ oneday_rows = isempty(oneday_harness_rows) ? DataFrame() : vcat(oneday_harness_r
 if nrow(oneday_rows) == 0
     write(
         io,
-        html_callout(
-            "No one-day editions could be scored — check the vg_results archive.",
-        ),
+        html_callout("No one-day editions could be scored — check the vg_results archive."),
     )
 else
     oneday_summary = combine(
@@ -2185,9 +2186,10 @@ else
             :predictor,
             :team_points_captured,
         )
-        arms = intersect(["simulator_market", "simulator", "simulator_risk"], names(cap))
-        "simulator_market" in arms ?
-        dropmissing(cap[:, vcat(["race", "year"], arms)]) : DataFrame()
+        arms =
+            intersect(["simulator_market", "simulator", "simulator_risk"], names(cap))
+        "simulator_market" in arms ? dropmissing(cap[:, vcat(["race", "year"], arms)]) :
+        DataFrame()
     end
 
     if nrow(blend_pairs) > 0

@@ -37,7 +37,9 @@ function print_status(c::RaceCompleteness)
     println("$(c.pcs_slug) $(c.year) ($(c.format))")
     for r in eachrow(c.types)
         mark = r.present ? "yes" : (r.required ? "MISSING" : "no")
-        count = r.present ? " ($(r.rows) rows$(isempty(r.fetched_at) ? "" : ", $(r.fetched_at)"))" : ""
+        count =
+            r.present ?
+            " ($(r.rows) rows$(isempty(r.fetched_at) ? "" : ", $(r.fetched_at)"))" : ""
         println("  $(rpad(r.data_type, 20)) $(rpad(mark, 8))$count   — $(r.buys)")
     end
     println("  field: $(c.field_riders) riders, basis $(c.field_basis)")
@@ -51,7 +53,7 @@ end
 function main(args)
     race = ""
     year = 0
-    years = [2023, 2024, 2025, 2026]
+    years = collect(2023:max(2027, Dates.year(Dates.today())))
     pending = false
     status = false
     fresh = false
@@ -84,7 +86,8 @@ function main(args)
     cache = CacheConfig(DEFAULT_CACHE_DIR, fresh ? 0 : 6)
 
     if status
-        (isempty(race) || year == 0) && (println(stderr, "--status needs --race= and --year="); return 2)
+        (isempty(race) || year == 0) &&
+            (println(stderr, "--status needs --race= and --year="); return 2)
         print_status(race_completeness(race, year))
         return 0
     end
@@ -125,7 +128,10 @@ function main(args)
 
     failed = [r for r in results if !Velogames.ok(r)]
     if !isempty(failed)
-        println(stderr, "\nERROR: $(length(failed)) race(s) still missing required archive data:")
+        println(
+            stderr,
+            "\nERROR: $(length(failed)) race(s) still missing required archive data:",
+        )
         for r in failed
             println(stderr, "  $(r.pcs_slug) $(r.year): $(join(r.still_missing, ", "))")
         end

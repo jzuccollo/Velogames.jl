@@ -766,9 +766,9 @@ function estimate_rider_strength_multidim(
     mean_before = copy(posterior.mean)
     if !isempty(signals.gt_vg_history)
         w_nt = SIGNAL_DIMENSION_WEIGHTS.gt_vg_history
-        for (obs, years_ago) in
-            zip(signals.gt_vg_history, signals.gt_vg_history_years_ago)
-            base_var = config.gt_vg_hist_base_variance + config.vg_hist_decay_rate * years_ago
+        for (obs, years_ago) in zip(signals.gt_vg_history, signals.gt_vg_history_years_ago)
+            base_var =
+                config.gt_vg_hist_base_variance + config.vg_hist_decay_rate * years_ago
             for dsym in STRENGTH_DIMENSIONS
                 w = getfield(w_nt, dsym)
                 w == 0.0 && continue
@@ -790,9 +790,7 @@ function estimate_rider_strength_multidim(
     # Dimensions with ≤1 observation are left untouched.
     ρ_w = config.within_cluster_correlation
     ρ_b = config.between_cluster_correlation
-    if config.multidim_block_correlation &&
-       !skip_block_correlation &&
-       (ρ_w > 0 || ρ_b > 0)
+    if config.multidim_block_correlation && !skip_block_correlation && (ρ_w > 0 || ρ_b > 0)
         prior_prec = 1.0 / config.prior_variance
         new_mean = copy(posterior.mean)
         new_var = copy(posterior.variance)
@@ -1121,8 +1119,12 @@ function _assemble_signals(
 
     # --- Points / KOM oracles: always build lookup, always apply floor.
     # Listed-rider absence is itself informative for jersey predictions.
-    points_oracle_lookup, points_oracle_floor =
-        _market_lookup(points_oracle_df, :win_prob, "Oracle points floor"; source = "oracle_points")
+    points_oracle_lookup, points_oracle_floor = _market_lookup(
+        points_oracle_df,
+        :win_prob,
+        "Oracle points floor";
+        source = "oracle_points",
+    )
     kom_oracle_lookup, kom_oracle_floor =
         _market_lookup(kom_oracle_df, :win_prob, "Oracle KOM floor"; source = "oracle_kom")
 
@@ -1149,7 +1151,8 @@ function _assemble_signals(
     end
     points_odds_lookup = _bookmaker_lookup(points_odds_df, "Odds points", "odds_points")
     kom_odds_lookup = _bookmaker_lookup(kom_odds_df, "Odds KOM", "odds_kom")
-    stagewin_odds_lookup = _bookmaker_lookup(stagewin_odds_df, "Odds stage-win", "odds_stagewin")
+    stagewin_odds_lookup =
+        _bookmaker_lookup(stagewin_odds_df, "Odds stage-win", "odds_stagewin")
 
     # --- Race history lookup ---
     history_lookup = Dict{String,Vector{Tuple{Float64,Int,Float64}}}()

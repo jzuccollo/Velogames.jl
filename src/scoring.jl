@@ -468,8 +468,10 @@ function breakaway_observations(;
     archive_dir::String = archive_dir(),
     force_rebuild::Bool = false,
 )
-    if !force_rebuild && haskey(_BREAKAWAY_OBS, archive_dir)
-        return _BREAKAWAY_OBS[archive_dir]
+    use_pg = _use_postgres(archive_dir)
+    cache_k = use_pg ? "pg:" * db_url() : archive_dir
+    if !force_rebuild && haskey(_BREAKAWAY_OBS, cache_k)
+        return _BREAKAWAY_OBS[cache_k]
     end
     rows = DataFrame(
         riderkey = String[],
@@ -480,28 +482,56 @@ function breakaway_observations(;
         km = Union{Float64,Missing}[],
         sectors = Int[],
     )
-    for slug in archive_races("pcs_results"; archive_dir = archive_dir)
-        race_format(slug) == :stage && continue
-        pattern = try
-            get_url_pattern(slug)
-        catch
-            nothing
+    if use_pg
+        raw = db_pcs_results_breakaways()
+        dist_cache = Dict{String,Float64}()
+        date_cache = Dict{Tuple{String,Int},Date}()
+        for r in eachrow(raw)
+            slug = r.pcs_slug
+            race_format(slug) == :stage && continue
+            distance = get!(dist_cache, slug) do
+                pattern = try
+                    get_url_pattern(slug)
+                catch
+                    nothing
+                end
+                pattern === nothing ? 0.0 : pattern.total_distance_km
+            end
+            yr = r.year
+            date = get!(date_cache, (slug, yr)) do
+                something(resolve_race_date(slug, yr), Date(yr, 12, 31))
+            end
+            km = r.breakaway_km
+            sectors =
+                (r.in_breakaway && !ismissing(km)) ?
+                breakaway_sectors_from_km(Float64(km), distance) : 0
+            push!(rows, (r.riderkey, slug, yr, date, r.in_breakaway, km, sectors))
         end
-        distance = pattern === nothing ? 0.0 : pattern.total_distance_km
-        for year in archive_years("pcs_results", slug; archive_dir = archive_dir)
-            df = load_race_snapshot("pcs_results", slug, year; archive_dir = archive_dir)
-            (df === nothing || !hasproperty(df, :in_breakaway)) && continue
-            date = something(resolve_race_date(slug, year), Date(year, 12, 31))
-            for r in eachrow(df)
-                km = hasproperty(df, :breakaway_km) ? r.breakaway_km : missing
-                sectors =
-                    (r.in_breakaway && !ismissing(km)) ?
-                    breakaway_sectors_from_km(Float64(km), distance) : 0
-                push!(rows, (r.riderkey, slug, year, date, r.in_breakaway, km, sectors))
+    else
+        for slug in archive_races("pcs_results"; archive_dir = archive_dir)
+            race_format(slug) == :stage && continue
+            pattern = try
+                get_url_pattern(slug)
+            catch
+                nothing
+            end
+            distance = pattern === nothing ? 0.0 : pattern.total_distance_km
+            for year in archive_years("pcs_results", slug; archive_dir = archive_dir)
+                df =
+                    load_race_snapshot("pcs_results", slug, year; archive_dir = archive_dir)
+                (df === nothing || !hasproperty(df, :in_breakaway)) && continue
+                date = something(resolve_race_date(slug, year), Date(year, 12, 31))
+                for r in eachrow(df)
+                    km = hasproperty(df, :breakaway_km) ? r.breakaway_km : missing
+                    sectors =
+                        (r.in_breakaway && !ismissing(km)) ?
+                        breakaway_sectors_from_km(Float64(km), distance) : 0
+                    push!(rows, (r.riderkey, slug, year, date, r.in_breakaway, km, sectors))
+                end
             end
         end
     end
-    _BREAKAWAY_OBS[archive_dir] = rows
+    _BREAKAWAY_OBS[cache_k] = rows
     return rows
 end
 
@@ -552,8 +582,7 @@ function compute_breakaway_rates_archive(
     isempty(window) && return zeros(n), zeros(n)
 
     weight(date) =
-        decay_rate <= 0.0 ? 1.0 :
-        exp(-decay_rate * (Dates.value(as_of - date) / 365.25))
+        decay_rate <= 0.0 ? 1.0 : exp(-decay_rate * (Dates.value(as_of - date) / 365.25))
     credit(row) = km_weighted ? Float64(row.sectors) : 1.0
 
     starts = Dict{String,Float64}()
@@ -590,10 +619,7 @@ function compute_breakaway_rates_archive(
         # Sector counts shrink too, on a weaker prior: a rider with three breaks
         # has three real observations of how far he goes, which is more than he
         # has about whether he goes at all.
-        push!(
-            sectors,
-            (get(sector_sum, key, 0.0) + 2.0 * field_sectors) / (sn + 2.0),
-        )
+        push!(sectors, (get(sector_sum, key, 0.0) + 2.0 * field_sectors) / (sn + 2.0))
     end
     return rates, sectors
 end

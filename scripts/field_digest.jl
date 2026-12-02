@@ -34,9 +34,7 @@ end
 keyhash(keys) = bytes2hex(sha256(join(sort(collect(String.(keys))), "\n")))[1:16]
 
 """League winners by `(pcs_slug, year)` — the target the cheapest-beating team must clear."""
-const WINNERS = Dict(
-    (w.pcs_slug, w.year) => w.score for w in load_league_winners()
-)
+const WINNERS = Dict((w.pcs_slug, w.year) => w.score for w in load_league_winners())
 
 """
 The two hindsight teams, as the digest sees them: keys, cost and score.
@@ -47,8 +45,7 @@ leaves a tie set the solver resolves arbitrarily, and two arbitrary choices can
 differ through nobody's fault.
 """
 function team_facts(df, fmt::Symbol, target)
-    optimal =
-        fmt == :stage ? compute_optimal_stage_team(df) : compute_optimal_team(df)
+    optimal = fmt == :stage ? compute_optimal_stage_team(df) : compute_optimal_team(df)
     cheapest =
         target === nothing ? nothing :
         fmt == :stage ? compute_cheapest_winning_stage_team(df, target) :
@@ -72,9 +69,11 @@ function digest_race(pcs_slug::String, year::Int, fmt::Symbol)
     missing_points = c.race_points - (df === nothing ? 0 : sum(df.score))
     target = get(WINNERS, (pcs_slug, year), nothing)
     teams =
-        df === nothing ? (optimal = (keyhash = "", cost = 0, score = 0),
-                          cheapest = (keyhash = "", cost = 0, score = 0)) :
-        team_facts(df, fmt, target)
+        df === nothing ?
+        (
+            optimal = (keyhash = "", cost = 0, score = 0),
+            cheapest = (keyhash = "", cost = 0, score = 0),
+        ) : team_facts(df, fmt, target)
     return (
         pcs_slug = pcs_slug,
         year = year,

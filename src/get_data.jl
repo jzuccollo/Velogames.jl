@@ -349,8 +349,8 @@ function getpcs_rider_pts(
         # older cache still parses. Anything beyond the sixth is ignored.
         rawpts = map(x -> parse(Int, nodeText(x)), value_elements[1:5])
         hills =
-            length(value_elements) >= 6 ?
-            tryparse(Int, nodeText(value_elements[6])) : missing
+            length(value_elements) >= 6 ? tryparse(Int, nodeText(value_elements[6])) :
+            missing
         return DataFrame(
             rider = [ridername],
             oneday = [rawpts[1]],
@@ -1033,8 +1033,7 @@ function getvg_scoring(vg_slug::String, year::Int; pcs_slug::String = "")
         # headings moved, which the validation in `_scrape_vg_scoring` exists to
         # report. A Cloudflare block counts as unreachable: `scrape_get` raises
         # it as `ScrapeBlockedError`, not `StatusError`.
-        unreachable =
-            e isa ScrapeBlockedError || e isa HTTP.Exceptions.StatusError
+        unreachable = e isa ScrapeBlockedError || e isa HTTP.Exceptions.StatusError
         (stale !== nothing && unreachable) || rethrow()
         @warn "Could not re-scrape VG scoring for $vg_slug $year ($e); " *
               "keeping the stale archive, which scores stage assists as ZERO. " *

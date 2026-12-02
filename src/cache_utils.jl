@@ -44,6 +44,7 @@ function clear_memory_cache!()
     # Also the hosts that refused `HTTP.jl`, so a long-lived process notices if
     # a site relents.
     empty!(_BLOCKED_HOSTS)
+    empty!(_BREAKAWAY_OBS)
     @info "Cleared in-memory cache ($n entries, $np cached pages)"
     return nothing
 end
@@ -627,7 +628,8 @@ so every row's `breakaway_km` is `missing` on every successful fetch, not just
 a blocked one. `getpcs_stage_results` carries the same column but does not
 list it as mandatory for `pcs_stage_results`, so no entry is needed there.
 """
-const HOLLOW_COLUMN_EXEMPTIONS = Dict{String,Vector{Symbol}}("pcs_results" => [:breakaway_km])
+const HOLLOW_COLUMN_EXEMPTIONS =
+    Dict{String,Vector{Symbol}}("pcs_results" => [:breakaway_km])
 
 """
 Provenance keys written into every archive file's Arrow schema metadata.
@@ -669,12 +671,17 @@ function archive_provenance(path::AbstractString)
     return Dict(String(k) => String(v) for (k, v) in meta)
 end
 
-archive_provenance(
+function archive_provenance(
     data_type::String,
     pcs_slug::String,
     year::Int;
     archive_dir::String = archive_dir(),
-) = archive_provenance(archive_path(data_type, pcs_slug, year; archive_dir = archive_dir))
+)
+    _use_postgres(archive_dir) && return db_archive_provenance(data_type, pcs_slug, year)
+    return archive_provenance(
+        archive_path(data_type, pcs_slug, year; archive_dir = archive_dir),
+    )
+end
 
 """
     archive_path(data_type, pcs_slug, year; archive_dir) -> String
@@ -699,6 +706,7 @@ directory. Only directories count: `pcs_breakaways` holds loose `.mhtml`
 inputs, and the tree carries `.DS_Store` throughout.
 """
 function archive_races(data_type::String; archive_dir::String = archive_dir())
+    _use_postgres(archive_dir) && return db_archive_races(data_type)
     dir = joinpath(archive_dir, data_type)
     isdir(dir) || return String[]
     return sort!([
@@ -717,6 +725,7 @@ function archive_years(
     pcs_slug::String;
     archive_dir::String = archive_dir(),
 )
+    _use_postgres(archive_dir) && return db_archive_years(data_type, pcs_slug)
     dir = joinpath(archive_dir, data_type, pcs_slug)
     isdir(dir) || return Int[]
     pattern = Regex("^(\\d{4})\\Q" * ARCHIVE_EXT * "\\E\$")
@@ -733,12 +742,15 @@ end
 
 Whether a snapshot exists, without reading it.
 """
-has_race_snapshot(
+function has_race_snapshot(
     data_type::String,
     pcs_slug::String,
     year::Int;
     archive_dir::String = archive_dir(),
-) = isfile(archive_path(data_type, pcs_slug, year; archive_dir = archive_dir))
+)
+    _use_postgres(archive_dir) && return db_has_snapshot(data_type, pcs_slug, year)
+    return isfile(archive_path(data_type, pcs_slug, year; archive_dir = archive_dir))
+end
 
 """
     atomic_write(f, path) -> String
@@ -823,6 +835,12 @@ function save_race_snapshot(
         "that was blocked or came back empty, not a column that is really empty.",
     )
 
+    if _use_postgres(archive_dir)
+        db_save_snapshot(df, data_type, pcs_slug, year; source_url = source_url)
+        @info "Archived $data_type for $pcs_slug $year → postgres"
+        return nothing
+    end
+
     path = archive_path(data_type, pcs_slug, year; archive_dir = archive_dir)
     mkpath(dirname(path))
     atomic_write(path) do tmp
@@ -852,6 +870,9 @@ function load_race_snapshot(
     year::Int;
     archive_dir::String = archive_dir(),
 )
+    if _use_postgres(archive_dir)
+        return db_load_snapshot(data_type, pcs_slug, year)
+    end
     path = archive_path(data_type, pcs_slug, year; archive_dir = archive_dir)
     if isfile(path)
         try
@@ -1017,6 +1038,7 @@ predate it. Returns `unknown_types`, `stray_files`, `empty_races`,
 The guard stops new drift; this finds the old kind.
 """
 function audit_archive(; archive_dir::String = archive_dir())
+    _use_postgres(archive_dir) && return db_audit_archive()
     root = archive_dir
     unknown_types = String[]
     stray_files = String[]

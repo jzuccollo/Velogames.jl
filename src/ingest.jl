@@ -63,6 +63,7 @@ function ingest_race(
             yr;
             n_stages = something(n_stages, grand_tour_stages(slug)),
             cache_config = cache_config,
+            archive_dir = archive_dir,
         )
     else
         _ingest_oneday(slug, yr; cache_config = cache_config, archive_dir = archive_dir)
@@ -91,11 +92,17 @@ function _ingest_oneday(
     cache_config::CacheConfig,
     archive_dir::String,
 )
-    have_vg = load_race_snapshot("vg_results", slug, yr; archive_dir = archive_dir) !== nothing
+    have_vg =
+        load_race_snapshot("vg_results", slug, yr; archive_dir = archive_dir) !== nothing
     if have_vg
         # PCS only. The season pool and race list are archive-first and already
         # there, so asking velogames.com for them would only produce a 403.
-        archive_race_results(slug, yr; cache_config = cache_config)
+        archive_race_results(
+            slug,
+            yr;
+            cache_config = cache_config,
+            archive_dir = archive_dir,
+        )
         return nothing
     end
 
@@ -115,6 +122,7 @@ function _ingest_oneday(
         yr;
         vg_race_number = something(number, 0),
         cache_config = cache_config,
+        archive_dir = archive_dir,
     )
     return nothing
 end
@@ -137,10 +145,7 @@ Keyed off the winners record rather than off a calendar: a race nobody in the
 league entered is not one the site publishes, and a race the league has scored is
 one whose results Velogames has certainly published.
 """
-function pending_races(
-    years::Vector{Int};
-    archive_dir::String = archive_dir(),
-)
+function pending_races(years::Vector{Int}; archive_dir::String = archive_dir())
     out = Tuple{String,Int}[]
     for w in load_league_winners(; archive_dir = archive_dir)
         slug = String(w.pcs_slug)

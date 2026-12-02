@@ -167,7 +167,8 @@ function prospective_season_summary(year::Int; archive_dir::String = archive_dir
         #
         # `archive_race_results` writes to the default archive only, so a caller
         # pointing this at another tree gets no auto-archive.
-        if archive_dir == Velogames.archive_dir() &&
+        if !is_offline() &&
+           archive_dir == Velogames.archive_dir() &&
            _archived_finish_order(pcs_slug, year; archive_dir = archive_dir) === nothing
             try
                 archive_race_results(pcs_slug, year)
@@ -237,8 +238,8 @@ function prospective_pit_values(
         vg_results =
             load_race_snapshot("vg_results", pcs_slug, year; archive_dir = archive_dir)
 
-        # Auto-archive VG results if missing
-        if vg_results === nothing
+        # Auto-archive VG results if missing (skipped in offline mode)
+        if !is_offline() && vg_results === nothing
             try
                 race_info = _find_race_by_slug(pcs_slug)
                 if race_info !== nothing

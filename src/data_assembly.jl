@@ -128,11 +128,8 @@ function _pcs_results_archive_first(
     force_refresh::Bool = false,
 )
     if !force_refresh
-        archived = load_race_snapshot(
-            prefer_gc ? "pcs_gc_results" : "pcs_results",
-            slug,
-            year,
-        )
+        archived =
+            load_race_snapshot(prefer_gc ? "pcs_gc_results" : "pcs_results", slug, year)
         archived !== nothing && return archived
     end
     try
@@ -966,7 +963,8 @@ The keys of PCS's starters, each resolved against the Velogames pool by
 """
 function _pcs_starter_keys(pcs_results::DataFrame, pool::DataFrame, pcs_slug, year)
     rows = [
-        (String(r), String(k)) for (r, k) in zip(pcs_results.rider, pcs_results.riderkey) if
+        (String(r), String(k)) for
+        (r, k) in zip(pcs_results.rider, pcs_results.riderkey) if
         !ismissing(r) && !ismissing(k)
     ]
     pcs = DataFrame(rider = first.(rows), riderkey = last.(rows))
@@ -1239,6 +1237,7 @@ function archive_stage_race_results(
     year::Int;
     n_stages::Int = 21,
     cache_config::CacheConfig = DEFAULT_CACHE,
+    archive_dir::String = archive_dir(),
 )
     vg_slug = get(_STAGE_RACE_VG_SLUGS, pcs_slug, "")
     if isempty(vg_slug)
@@ -1247,12 +1246,19 @@ function archive_stage_race_results(
     end
 
     # Archive VG totals
-    if load_race_snapshot("vg_stage_totals", pcs_slug, year) === nothing
+    if load_race_snapshot("vg_stage_totals", pcs_slug, year; archive_dir = archive_dir) ===
+       nothing
         try
             totals = suppress_output() do
                 getvg_stage_race_totals(year, vg_slug; cache_config = cache_config)
             end
-            save_race_snapshot(totals, "vg_stage_totals", pcs_slug, year)
+            save_race_snapshot(
+                totals,
+                "vg_stage_totals",
+                pcs_slug,
+                year;
+                archive_dir = archive_dir,
+            )
             @info "Archived vg_stage_totals for $pcs_slug $year"
         catch e
             @warn "Failed to archive VG totals for $pcs_slug $year: $e"
@@ -1260,7 +1266,8 @@ function archive_stage_race_results(
     end
 
     # Archive VG riders (costs + classifications)
-    if load_race_snapshot("vg_stage_riders", pcs_slug, year) === nothing
+    if load_race_snapshot("vg_stage_riders", pcs_slug, year; archive_dir = archive_dir) ===
+       nothing
         try
             riders_url = "https://www.velogames.com/$vg_slug/$year/riders.php"
             riders = suppress_output() do
@@ -1271,6 +1278,7 @@ function archive_stage_race_results(
                 "vg_stage_riders",
                 pcs_slug,
                 year;
+                archive_dir = archive_dir,
                 source_url = riders_url,
             )
             @info "Archived vg_stage_riders for $pcs_slug $year"
@@ -1280,7 +1288,8 @@ function archive_stage_race_results(
     end
 
     # Archive per-stage VG results
-    if load_race_snapshot("vg_stage_results", pcs_slug, year) === nothing
+    if load_race_snapshot("vg_stage_results", pcs_slug, year; archive_dir = archive_dir) ===
+       nothing
         per_stage = fetch_stage_race_per_stage_data(
             pcs_slug,
             year,
@@ -1288,7 +1297,13 @@ function archive_stage_race_results(
             cache_config = cache_config,
         )
         if per_stage !== nothing
-            save_race_snapshot(per_stage, "vg_stage_results", pcs_slug, year)
+            save_race_snapshot(
+                per_stage,
+                "vg_stage_results",
+                pcs_slug,
+                year;
+                archive_dir = archive_dir,
+            )
             @info "Archived vg_stage_results for $pcs_slug $year ($n_stages stages)"
         end
     end
@@ -1296,7 +1311,12 @@ function archive_stage_race_results(
     # Archive PCS stage profiles. The pre-race solver writes this same type, so
     # this guard usually skips and a mis-scraped pre-race profile is never
     # corrected afterwards. Acceptable: profiles are static facts.
-    if load_race_snapshot("pcs_stage_profiles", pcs_slug, year) === nothing
+    if load_race_snapshot(
+        "pcs_stage_profiles",
+        pcs_slug,
+        year;
+        archive_dir = archive_dir,
+    ) === nothing
         try
             profiles = suppress_output() do
                 getpcs_stage_profiles(pcs_slug, year; cache_config = cache_config)
@@ -1306,7 +1326,9 @@ function archive_stage_race_results(
                     stage_profiles_frame(profiles),
                     "pcs_stage_profiles",
                     pcs_slug,
-                    year,
+                    year;
+                    archive_dir = archive_dir,
+                    source_url = "https://www.procyclingstats.com/race/$pcs_slug/$year",
                 )
                 @info "Archived pcs_stage_profiles for $pcs_slug $year"
             end
@@ -1317,7 +1339,8 @@ function archive_stage_race_results(
 
     # Archive PCS final GC results (for finisher / DNF detection). prefer_gc fetches the
     # /gc page and scopes to its general-classification tab (not the latest-stage result).
-    if load_race_snapshot("pcs_gc_results", pcs_slug, year) === nothing
+    if load_race_snapshot("pcs_gc_results", pcs_slug, year; archive_dir = archive_dir) ===
+       nothing
         try
             gc = suppress_output() do
                 getpcs_race_results(
@@ -1333,7 +1356,9 @@ function archive_stage_race_results(
                     gc[:, [:position, :rider, :team, :riderkey]],
                     "pcs_gc_results",
                     pcs_slug,
-                    year,
+                    year;
+                    archive_dir = archive_dir,
+                    source_url = "https://www.procyclingstats.com/race/$pcs_slug/$year/gc",
                 )
                 @info "Archived pcs_gc_results for $pcs_slug $year ($nfin finishers)"
             else
@@ -1348,8 +1373,16 @@ function archive_stage_race_results(
     # fetch of every stage's finishing table: pcs_stage_results keeps the positions (used by
     # the rider dossier to show where a grand tour's VG points came from), pcs_abandons keeps
     # only the stage each non-finisher last completed.
-    need_stage_results = load_race_snapshot("pcs_stage_results", pcs_slug, year) === nothing
-    need_abandons = load_race_snapshot("pcs_abandons", pcs_slug, year) === nothing
+    need_stage_results =
+        load_race_snapshot(
+            "pcs_stage_results",
+            pcs_slug,
+            year;
+            archive_dir = archive_dir,
+        ) === nothing
+    need_abandons =
+        load_race_snapshot("pcs_abandons", pcs_slug, year; archive_dir = archive_dir) ===
+        nothing
     if need_stage_results || need_abandons
         try
             res = suppress_output() do
@@ -1368,7 +1401,14 @@ function archive_stage_race_results(
                     push!(stage_rows, (r.riderkey, r.rider, r.team, r.position, s))
                 end
                 if nrow(stage_rows) > 0
-                    save_race_snapshot(stage_rows, "pcs_stage_results", pcs_slug, year)
+                    save_race_snapshot(
+                        stage_rows,
+                        "pcs_stage_results",
+                        pcs_slug,
+                        year;
+                        archive_dir = archive_dir,
+                        source_url = "https://www.procyclingstats.com/race/$pcs_slug/$year",
+                    )
                     @info "Archived pcs_stage_results for $pcs_slug $year ($(nrow(stage_rows)) rider-stages)"
                 end
             end
@@ -1413,7 +1453,14 @@ function archive_stage_race_results(
                 end
                 final_finishers = count(==(final_stage), values(lastfin))
                 if !isempty(rows) && final_finishers >= 30
-                    save_race_snapshot(DataFrame(rows), "pcs_abandons", pcs_slug, year)
+                    save_race_snapshot(
+                        DataFrame(rows),
+                        "pcs_abandons",
+                        pcs_slug,
+                        year;
+                        archive_dir = archive_dir,
+                        source_url = "https://www.procyclingstats.com/race/$pcs_slug/$year",
+                    )
                     @info "Archived pcs_abandons for $pcs_slug $year ($(length(rows)) abandons, final classified stage $final_stage of $n_stages)"
                 else
                     @warn "PCS stage results for $pcs_slug $year look incomplete ($final_finishers reached the last classified stage) — skipping abandons"

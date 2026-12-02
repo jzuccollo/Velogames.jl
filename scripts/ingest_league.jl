@@ -67,25 +67,29 @@ function main(args)
 
     dry_run && println("dry run: reporting what would be written, writing nothing")
     # Logged as a phase in `_runs/`. A dry run logs nothing.
-    run = () -> begin
-        fresh = 0
-        for r in ingest_league_dir(
-            league["vgleague_data_dir"];
-            date = date,
-            force = force,
-            dry_run = dry_run,
-        )
-            state = if r.snapshot_date === nothing
-                r.rebuilt ? "unchanged, derived tables rebuilt from $(r.source_date)" :
-                "unchanged"
-            else
-                fresh += 1
-                "new snapshot $(r.snapshot_date)"
+    run =
+        () -> begin
+            fresh = 0
+            for r in ingest_league_dir(
+                league["vgleague_data_dir"];
+                date = date,
+                force = force,
+                dry_run = dry_run,
+            )
+                state = if r.snapshot_date === nothing
+                    r.rebuilt ?
+                    "unchanged, derived tables rebuilt from $(r.source_date)" :
+                    "unchanged"
+                else
+                    fresh += 1
+                    "new snapshot $(r.snapshot_date)"
+                end
+                println(
+                    "$(r.game_slug) $(r.year) $(r.league_id): $state, $(r.rows) roster rows",
+                )
             end
-            println("$(r.game_slug) $(r.year) $(r.league_id): $state, $(r.rows) roster rows")
+            return ("ok", "$fresh league-season(s) gained a snapshot")
         end
-        return ("ok", "$fresh league-season(s) gained a snapshot")
-    end
     dry_run ? run() : record_run(run, "ingest-league")
     return
 end

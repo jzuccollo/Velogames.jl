@@ -847,8 +847,10 @@ end
         read(joinpath(@__DIR__, "fixtures", "rider_matching.json"), String),
     )
     file_entries = Velogames.load_rider_overrides()
-    todict(x) = x isa Velogames.JSON3.Object ? Dict{String,Any}(String(k) => todict(v) for (k, v) in pairs(x)) :
-                x isa Velogames.JSON3.Array ? [todict(v) for v in x] : x
+    todict(x) =
+        x isa Velogames.JSON3.Object ?
+        Dict{String,Any}(String(k) => todict(v) for (k, v) in pairs(x)) :
+        x isa Velogames.JSON3.Array ? [todict(v) for v in x] : x
     with_candidates = (:ambiguous, :collides_exact, :override_refused)
     prepared = Dict{String,Any}()
     failures = String[]
@@ -864,7 +866,9 @@ end
         entries = if spec == "file" || (spec === nothing && case.source != "hand")
             file_entries
         else
-            Velogames.parse_rider_overrides(spec === nothing ? Dict{String,Any}() : todict(spec))
+            Velogames.parse_rider_overrides(
+                spec === nothing ? Dict{String,Any}() : todict(spec),
+            )
         end
         scope = todict(get(case, :scope, Dict{String,Any}()))
         source = get(scope, "source", String(first(split(String(case.source), "~"))))
@@ -876,15 +880,21 @@ end
         # the rule that a rematch never takes a rider another row matches exactly.
         frame = vcat(String.(collect(get(case, :frame, String[]))), [rider])
         method, key, cands = last(
-            Velogames.resolve_frame(frame, createkey.(frame), refs, ref_keys; overrides = scoped),
+            Velogames.resolve_frame(
+                frame,
+                createkey.(frame),
+                refs,
+                ref_keys;
+                overrides = scoped,
+            ),
         )
         got_name = key === nothing ? nothing : name_of[key]
-        got_cands =
-            method in with_candidates ? sort([name_of[c] for c in cands]) : String[]
+        got_cands = method in with_candidates ? sort([name_of[c] for c in cands]) : String[]
         want_name = case.expected === nothing ? nothing : String(case.expected)
         want = (String(case.method), want_name, String.(collect(case.candidates)))
         got = (String(method), got_name, got_cands)
-        got == want || push!(failures, "$(case.source) $(case.race): $rider expected $want, got $got")
+        got == want ||
+            push!(failures, "$(case.source) $(case.race): $rider expected $want, got $got")
     end
     foreach(println, failures)
     @test isempty(failures)
@@ -934,20 +944,26 @@ end
     @test Velogames._flip_pcs_name("PIDCOCK Tom") == "Tom Pidcock"
     @test Velogames._flip_pcs_name("VAN DER POEL Mathieu") == "Mathieu Van Der Poel"
     @test Velogames._flip_pcs_name("RACCAGNI NOVIERO Andrea") == "Andrea Raccagni Noviero"
-    @test Velogames._flip_pcs_name("JOHANNESSEN Tobias Halland") == "Tobias Halland Johannessen"
+    @test Velogames._flip_pcs_name("JOHANNESSEN Tobias Halland") ==
+          "Tobias Halland Johannessen"
     @test Velogames._flip_pcs_name("PARET-PEINTRE Aurélien") == "Aurélien Paret-Peintre"
     @test Velogames._flip_pcs_name("Pidcock Tom") == "Pidcock Tom"
     @test Velogames._flip_pcs_name("POGAČAR TADEJ") == "POGAČAR TADEJ"
 
     pool = DataFrame(
-        rider = ["Thomas Pidcock", "Anders Halland Johannessen", "Tobias Halland Johannessen"],
+        rider = [
+            "Thomas Pidcock",
+            "Anders Halland Johannessen",
+            "Tobias Halland Johannessen",
+        ],
     )
     pool.riderkey = createkey.(pool.rider)
     pcs = ["Pidcock Tom", "Johannessen Tobias Halland", "MAS Enric", "Kron Andreas"]
     names = Velogames.given_first_names(pcs, createkey.(pcs), pool; year = 2025)
     # A pool rider gives the Velogames spelling; the caps marker turns the
     # rest round; a mixed-case name outside the pool stays as printed.
-    @test names == ["Thomas Pidcock", "Tobias Halland Johannessen", "Enric Mas", "Kron Andreas"]
+    @test names ==
+          ["Thomas Pidcock", "Tobias Halland Johannessen", "Enric Mas", "Kron Andreas"]
     @test Velogames.given_first_names(pcs, createkey.(pcs), nothing) ==
           ["Pidcock Tom", "Johannessen Tobias Halland", "Enric Mas", "Kron Andreas"]
 
@@ -958,8 +974,12 @@ end
         (names, createkey("Pidcock Tom"), createkey("Johannessen Tobias Halland")),
     )
         refs, keys = Velogames._reference_riders(refnames, createkey.(pcs))
-        @test Velogames.resolve_rider("Thomas Pidcock", createkey("Thomas Pidcock"), refs, keys)[2] ==
-              want_tom
+        @test Velogames.resolve_rider(
+            "Thomas Pidcock",
+            createkey("Thomas Pidcock"),
+            refs,
+            keys,
+        )[2] == want_tom
         @test Velogames.resolve_rider(
             "Tobias H Johannessen",
             createkey("Tobias H Johannessen"),

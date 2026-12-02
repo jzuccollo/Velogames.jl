@@ -238,8 +238,9 @@ function getpcs_race_startlist(
         )
         for team in teams
             team_links = collect(eachmatch(sel"a.team", team))
-            team_name = isempty(team_links) ? "" :
-                        replace(strip(nodeText(team_links[1])), r"\s*\([A-Z]+\)$" => "")
+            team_name =
+                isempty(team_links) ? "" :
+                replace(strip(nodeText(team_links[1])), r"\s*\([A-Z]+\)$" => "")
             confirmed = any(
                 span -> occursin(r"\bok\b", getattr(span, "class", "")),
                 eachmatch(sel"span.confirmed", team),
@@ -250,7 +251,10 @@ function getpcs_race_startlist(
                 name = String(strip(nodeText(link)))
                 key = createkey(name)
                 isempty(key) && continue
-                push!(result, (name, String(team_name), confirmed, key, String(m.captures[1])))
+                push!(
+                    result,
+                    (name, String(team_name), confirmed, key, String(m.captures[1])),
+                )
             end
         end
         return unique(result, :riderkey)

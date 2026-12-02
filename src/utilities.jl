@@ -216,11 +216,8 @@ desktop-Chrome context, so this needs a GUI session rather than a bare launchd
 job. Velogames tolerates headless, hence the keyword.
 """
 function prefetch!(urls::Vector{String}; headless::Bool = false)
-    (_TRANSPORT_ENABLED[] && !is_offline()) || return (
-        requested = length(urls),
-        fetched = 0,
-        blocked = length(urls),
-    )
+    (_TRANSPORT_ENABLED[] && !is_offline()) ||
+        return (requested = length(urls), fetched = 0, blocked = length(urls))
     # Drop what this process already holds. `_PAGE_CACHE` is why a seasons batch
     # costs nothing after a specialty batch has been over the same profiles.
     urls = unique(
@@ -444,8 +441,26 @@ function createkey(ridername::String)
 end
 
 const NAME_PARTICLES = Set([
-    "van", "der", "den", "de", "da", "di", "du", "del", "della", "von",
-    "ten", "ter", "la", "le", "dos", "das", "do", "vanden", "vander", "st",
+    "van",
+    "der",
+    "den",
+    "de",
+    "da",
+    "di",
+    "du",
+    "del",
+    "della",
+    "von",
+    "ten",
+    "ter",
+    "la",
+    "le",
+    "dos",
+    "das",
+    "do",
+    "vanden",
+    "vander",
+    "st",
 ])
 
 # Given names that are the same name. Every pair within one group is a variant
@@ -554,14 +569,17 @@ function vowel_edit(a::AbstractString, b::AbstractString; final::Bool)
     ca, cb = collect(a), collect(b)
     if length(ca) == length(cb)
         diff = [i for i in eachindex(ca) if ca[i] != cb[i]]
-        return length(diff) == 1 && ca[diff[1]] in _VOWELS && cb[diff[1]] in _VOWELS &&
+        return length(diff) == 1 &&
+               ca[diff[1]] in _VOWELS &&
+               cb[diff[1]] in _VOWELS &&
                (final || diff[1] != length(ca))
     end
     abs(length(ca) - length(cb)) == 1 || return false
     longer, shorter = length(ca) > length(cb) ? (ca, cb) : (cb, ca)
     return any(
-        longer[i] in _VOWELS && (final || i != length(longer)) &&
-        vcat(longer[1:i-1], longer[i+1:end]) == shorter for i in eachindex(longer)
+        longer[i] in _VOWELS &&
+            (final || i != length(longer)) &&
+            vcat(longer[1:(i-1)], longer[(i+1):end]) == shorter for i in eachindex(longer)
     )
 end
 
@@ -676,7 +694,11 @@ function resolve_rider(
     if overrides !== nothing && haskey(overrides.refuse, key)
         refused = overrides.refuse[key]
         if nothing in refused || found[2] === nothing || found[2] in refused
-            return (:override_refused, nothing, found[2] === nothing ? String[] : [found[2]])
+            return (
+                :override_refused,
+                nothing,
+                found[2] === nothing ? String[] : [found[2]],
+            )
         end
     end
     return found
@@ -714,22 +736,24 @@ function _rule_steps(name::AbstractString, key::AbstractString, refs)
 
     found = [
         r.key for r in refs if min(length(r.core), length(core)) >= 2 &&
-        (issubset(r.core, core) || issubset(core, r.core))
+            (issubset(r.core, core) || issubset(core, r.core))
     ]
     length(found) == 1 && return (:subset, found[1], found)
     length(found) > 1 && return (:ambiguous, nothing, found)
 
     found = [
-        r.key for r in refs if r.surname !== nothing && r.surname in core &&
-        any(x -> given_compatible(r.given, x), setdiff(core, (r.surname,))) &&
-        _differing_parts_compatible(r.core, core)
+        r.key for r in refs if r.surname !== nothing &&
+            r.surname in core &&
+            any(x -> given_compatible(r.given, x), setdiff(core, (r.surname,))) &&
+            _differing_parts_compatible(r.core, core)
     ]
     length(found) == 1 && return (:surname_given, found[1], found)
     length(found) > 1 && return (:ambiguous, nothing, found)
 
     found = [
-        r.key for r in refs if r.given !== nothing && r.given in core &&
-        any(x -> surname_respelt(r.surname, x), setdiff(core, (r.given,)))
+        r.key for r in refs if r.given !== nothing &&
+            r.given in core &&
+            any(x -> surname_respelt(r.surname, x), setdiff(core, (r.given,)))
     ]
     length(found) == 1 && return (:surname_typo, found[1], found)
     length(found) > 1 && return (:ambiguous, nothing, found)
@@ -817,10 +841,12 @@ function rematch_riderkeys!(
             external_df.riderkey[i] = key
             n_fixed += 1
         end
-        n_unmatched += method in (:ambiguous, :collides_exact, :override_refused, :override_absent)
+        n_unmatched +=
+            method in (:ambiguous, :collides_exact, :override_refused, :override_absent)
     end
     n_fixed > 0 && @info "Re-matched $n_fixed riders by name"
-    n_unmatched > 0 && @info "$n_unmatched riders left unmatched: ambiguous, matched exactly by another row, or settled by an override"
+    n_unmatched > 0 &&
+        @info "$n_unmatched riders left unmatched: ambiguous, matched exactly by another row, or settled by an override"
     return external_df
 end
 
@@ -879,12 +905,15 @@ function parse_rider_overrides(data::AbstractDict)
     for kind in ("match", "refuse"), (i, raw) in enumerate(get(data, kind, []))
         where_ = "[[$kind]] #$i"
         extra = setdiff(keys(raw), allowed)
-        isempty(extra) || error("rider overrides $where_: unknown field(s) $(sort(collect(extra)))")
+        isempty(extra) ||
+            error("rider overrides $where_: unknown field(s) $(sort(collect(extra)))")
         for f in ("printed", "reason", "reviewed", (kind == "match" ? ("rider",) : ())...)
             haskey(raw, f) || error("rider overrides $where_: missing $f")
         end
         year = get(raw, "year", nothing)
-        year === nothing || year isa Integer || error("rider overrides $where_: year must be an integer")
+        year === nothing ||
+            year isa Integer ||
+            error("rider overrides $where_: year must be an integer")
         push!(
             entries,
             RiderOverride(
@@ -901,9 +930,17 @@ function parse_rider_overrides(data::AbstractDict)
     end
     seen = Set{Any}()
     for e in entries
-        ident = (e.kind, createkey(e.printed), e.source, e.race, e.year,
-            e.kind == :refuse && e.rider !== nothing ? createkey(e.rider) : nothing)
-        ident in seen && error("rider overrides: duplicate entry $(repr(e.printed)) ($(e.kind)) in one scope")
+        ident = (
+            e.kind,
+            createkey(e.printed),
+            e.source,
+            e.race,
+            e.year,
+            e.kind == :refuse && e.rider !== nothing ? createkey(e.rider) : nothing,
+        )
+        ident in seen && error(
+            "rider overrides: duplicate entry $(repr(e.printed)) ($(e.kind)) in one scope",
+        )
         push!(seen, ident)
     end
     return entries
@@ -935,8 +972,10 @@ function scoped_overrides(entries, source, race, year)
                 match[pk] = (_specificity(e), createkey(e.rider))
             end
         else
-            push!(get!(refuse, pk, Set{Union{String,Nothing}}()),
-                e.rider === nothing ? nothing : createkey(e.rider))
+            push!(
+                get!(refuse, pk, Set{Union{String,Nothing}}()),
+                e.rider === nothing ? nothing : createkey(e.rider),
+            )
         end
     end
     return ScopedOverrides(Dict(k => v[2] for (k, v) in match), refuse)

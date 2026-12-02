@@ -137,13 +137,16 @@ main() {
         sync_manifest_if_project_changed
     fi
 
-    # The only step that reads the vgleague repo; everything after it reads the
-    # archive. It runs before the dry-run exit below, so it takes --dry-run
-    # itself to keep a dry run out of the append-only raw tier.
-    echo "--- ingesting league snapshots ---"
-    if ! jl ingest_league.jl ${DRY_RUN:+--dry-run} ${CONFIG_ARG:+"$CONFIG_ARG"}; then
-        echo "ingest_league.jl failed; aborting before anything is derived from it." >&2
-        exit 1
+    # Under the legacy Arrow backend, `ingest_league.jl` copied vgleague's
+    # data/*.json into league/raw + league/rosters + league/meta. Under
+    # PostgreSQL, `vgleague update` writes the unified league tables directly,
+    # so that copy step is retired and only runs when VELOGAMES_BACKEND=arrow.
+    if [ "${VELOGAMES_BACKEND:-}" = "arrow" ]; then
+        echo "--- ingesting league snapshots (legacy arrow backend) ---"
+        if ! jl ingest_league.jl ${DRY_RUN:+--dry-run} ${CONFIG_ARG:+"$CONFIG_ARG"}; then
+            echo "ingest_league.jl failed; aborting before anything is derived from it." >&2
+            exit 1
+        fi
     fi
 
     echo "--- deriving league winners ---"

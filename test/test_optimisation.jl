@@ -478,10 +478,8 @@ end
         # A frame with the right columns but no rider on this roster is not a
         # market either. Returning zeros(n) would hand the optimiser a flat
         # objective and an arbitrary team instead of "skip me".
-        @test market_win_probs(
-            DataFrame(riderkey = String[], odds = Float64[]),
-            keys_,
-        ) == Float64[]
+        @test market_win_probs(DataFrame(riderkey = String[], odds = Float64[]), keys_) ==
+              Float64[]
         @test market_win_probs(DataFrame(riderkey = ["nobody"], odds = [2.0]), keys_) ==
               Float64[]
     end
@@ -530,8 +528,8 @@ end
         probs = [zeros(9); [0.4, 0.35, 0.25]]
 
         # w = 1 with a real market present must be bit-identical to no blend.
-        w1_df, w1_teams, _ = blend_run(strengths_df; market_probs = probs,
-            market_blend_weight = 1.0)
+        w1_df, w1_teams, _ =
+            blend_run(strengths_df; market_probs = probs, market_blend_weight = 1.0)
         @test :market_blend_points ∉ propertynames(w1_df)
         @test w1_df.expected_vg_points == base_df.expected_vg_points
         @test w1_df.selection_frequency == base_df.selection_frequency
@@ -542,8 +540,11 @@ end
         # all-zero objective); the guard has no other w-dependence, so one is
         # enough. Both spellings of "no market" — all-zero and empty.
         for probs_none in (zeros(12), Float64[])
-            m_df, m_teams, _ = blend_run(strengths_df; market_probs = probs_none,
-                market_blend_weight = 0.0)
+            m_df, m_teams, _ = blend_run(
+                strengths_df;
+                market_probs = probs_none,
+                market_blend_weight = 0.0,
+            )
             @test :market_blend_points ∉ propertynames(m_df)
             @test sort(m_teams[1].riderkey) == sort(base_teams[1].riderkey)
         end
@@ -551,8 +552,8 @@ end
         # w < 1 with a market: the blended column is written, and it — not raw
         # EVG — drives the pick. The three market-backed outsiders are the
         # model's worst riders, so a real blend must pull them in.
-        b_df, b_teams, _ = blend_run(strengths_df; market_probs = probs,
-            market_blend_weight = 0.5)
+        b_df, b_teams, _ =
+            blend_run(strengths_df; market_probs = probs, market_blend_weight = 0.5)
         @test :market_blend_points in propertynames(b_df)
         @test b_df.expected_vg_points == base_df.expected_vg_points  # EVG untouched
         @test sort(b_teams[1].riderkey) != sort(base_teams[1].riderkey)
@@ -561,8 +562,8 @@ end
 
         # w = 0 hands the pick to the market: only the three priced riders carry
         # any weight, so all three must be bought.
-        z_df, z_teams, _ = blend_run(strengths_df; market_probs = probs,
-            market_blend_weight = 0.0)
+        z_df, z_teams, _ =
+            blend_run(strengths_df; market_probs = probs, market_blend_weight = 0.0)
         @test issubset(["r10", "r11", "r12"], z_teams[1].riderkey)
     end
 end

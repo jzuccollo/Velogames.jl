@@ -61,6 +61,15 @@ Failures here are warnings: a run log that cannot be written must not take down
 the publish it is describing.
 """
 function write_run_record(r::RunRecord; archive_dir::String = archive_dir())
+    if _use_postgres(archive_dir)
+        try
+            return db_write_run_record(r)
+        catch e
+            @warn "Could not write the run log record for $(r.phase) to Postgres — the phase itself is unaffected" exception =
+                e
+            return ""
+        end
+    end
     dir = run_log_dir(Date(r.started_at); archive_dir = archive_dir)
     path = joinpath(dir, "$(r.run_id)-$(r.phase).json")
     try
@@ -82,7 +91,8 @@ function write_run_record(r::RunRecord; archive_dir::String = archive_dir())
             end
         end
     catch e
-        @warn "Could not write the run log record for $(r.phase) — the phase itself is unaffected" exception = e
+        @warn "Could not write the run log record for $(r.phase) — the phase itself is unaffected" exception =
+            e
         return ""
     end
     return path
@@ -106,9 +116,19 @@ function record_run(
     host = gethostname()
     try
         out = f()
-        status, detail = out isa Tuple ? (String(out[1]), String(out[2])) : ("ok", string(out))
+        status, detail =
+            out isa Tuple ? (String(out[1]), String(out[2])) : ("ok", string(out))
         write_run_record(
-            RunRecord(run_id, String(phase), started, Dates.now(UTC), status, host, items, detail);
+            RunRecord(
+                run_id,
+                String(phase),
+                started,
+                Dates.now(UTC),
+                status,
+                host,
+                items,
+                detail,
+            );
             archive_dir = archive_dir,
         )
         return out
@@ -140,6 +160,7 @@ function read_run_log(;
     months::Vector{Date} = [Dates.today(), Dates.today() - Dates.Month(1)],
     archive_dir::String = archive_dir(),
 )
+    _use_postgres(archive_dir) && return db_read_run_log(; months = months)
     rows = NamedTuple[]
     for m in months
         dir = run_log_dir(m; archive_dir = archive_dir)

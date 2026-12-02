@@ -20,15 +20,39 @@ const COMPLETENESS_TYPES = Dict(
     :oneday => [
         (type = "vg_results", required = true, buys = "realised Velogames points"),
         (type = "vg_riders", required = true, buys = "rider prices for the season"),
-        (type = "vg_startlist", required = false, buys = "the field Velogames listed for this race"),
-        (type = "pcs_results", required = false, buys = "finishing positions and the starter filter"),
+        (
+            type = "vg_startlist",
+            required = false,
+            buys = "the field Velogames listed for this race",
+        ),
+        (
+            type = "pcs_results",
+            required = false,
+            buys = "finishing positions and the starter filter",
+        ),
     ],
     :stage => [
-        (type = "vg_stage_totals", required = true, buys = "realised Velogames points across the tour"),
-        (type = "vg_stage_riders", required = true, buys = "rider prices and classifications"),
+        (
+            type = "vg_stage_totals",
+            required = true,
+            buys = "realised Velogames points across the tour",
+        ),
+        (
+            type = "vg_stage_riders",
+            required = true,
+            buys = "rider prices and classifications",
+        ),
         (type = "vg_stage_results", required = false, buys = "per-stage scores"),
-        (type = "pcs_stage_results", required = false, buys = "per-stage finishing positions"),
-        (type = "pcs_gc_results", required = false, buys = "the final general classification"),
+        (
+            type = "pcs_stage_results",
+            required = false,
+            buys = "per-stage finishing positions",
+        ),
+        (
+            type = "pcs_gc_results",
+            required = false,
+            buys = "the final general classification",
+        ),
         (type = "pcs_abandons", required = false, buys = "who left the race and when"),
         (type = "pcs_stage_profiles", required = false, buys = "stage terrain"),
     ],
@@ -75,7 +99,8 @@ race_format(pcs_slug::AbstractString) =
 
 """Archive key for a type: VG game slug for the season-scoped types, `pcs_slug` otherwise."""
 function _completeness_key(data_type::AbstractString, pcs_slug::AbstractString, year::Int)
-    data_type in ("vg_riders", "vg_racelist", "vg_startlist") && return vg_classics_slug(year)
+    data_type in ("vg_riders", "vg_racelist", "vg_startlist") &&
+        return vg_classics_slug(year)
     return String(pcs_slug)
 end
 
@@ -216,12 +241,7 @@ scrapes and archives `races.php` on a miss. Here the racelist is read straight
 from `vg_racelist`; a season with no archived racelist has no startlist to
 report.
 """
-function _archived_startlist(
-    slug::String,
-    yr::Int,
-    vg_slug::String;
-    archive_dir::String,
-)
+function _archived_startlist(slug::String, yr::Int, vg_slug::String; archive_dir::String)
     season = load_race_snapshot("vg_startlist", vg_slug, yr; archive_dir = archive_dir)
     season === nothing && return nothing
     racelist = load_race_snapshot("vg_racelist", vg_slug, yr; archive_dir = archive_dir)

@@ -217,10 +217,8 @@ end
     # "unknown date — protect by default" branch and reads as already run, which
     # makes a grand tour's prediction archive write-once: every pre-race re-run
     # after the first is declined.
-    stage_cfg(name, year) =
-        suppress_output(() -> setup_race(name, year, :stage))
-    oneday_cfg(name, year) =
-        suppress_output(() -> setup_race(name, year, :oneday))
+    stage_cfg(name, year) = suppress_output(() -> setup_race(name, year, :stage))
+    oneday_cfg(name, year) = suppress_output(() -> setup_race(name, year, :oneday))
 
     this_year = Dates.year(Dates.today())
 
@@ -479,7 +477,13 @@ end
         climber = [700, 100],
     )
     @test isempty(hollow_mandatory_columns("pcs_specialty", zeroed))
-    save_race_snapshot(zeroed, "pcs_specialty", "hollow-guard-race", 2026; archive_dir = tree)
+    save_race_snapshot(
+        zeroed,
+        "pcs_specialty",
+        "hollow-guard-race",
+        2026;
+        archive_dir = tree,
+    )
     @test has_race_snapshot("pcs_specialty", "hollow-guard-race", 2026; archive_dir = tree)
 
     # An all-empty-string column is not hollow: Julia writers use `missing`
@@ -497,7 +501,13 @@ end
     )
     @test isempty(hollow_mandatory_columns("odds", blank_strings))
     @test isempty(hollow_mandatory_columns("league/meta", blank_deadline))
-    save_race_snapshot(blank_deadline, "league/meta", "hollow-guard-gt", 2026; archive_dir = tree)
+    save_race_snapshot(
+        blank_deadline,
+        "league/meta",
+        "hollow-guard-gt",
+        2026;
+        archive_dir = tree,
+    )
     @test has_race_snapshot("league/meta", "hollow-guard-gt", 2026; archive_dir = tree)
 end
 
@@ -964,7 +974,9 @@ end
         @test occursin("One rider who scored", field_basis_note(c))
 
         clean = _phase2_tree(startlist = false, pcs = true, unpriced = false)
-        @test field_prices_every_scorer(race_completeness("milano-sanremo", 2099; archive_dir = clean))
+        @test field_prices_every_scorer(
+            race_completeness("milano-sanremo", 2099; archive_dir = clean),
+        )
     end
 
     @testset "a grand tour's rider list is its field" begin
@@ -1152,8 +1164,8 @@ end
 
         text = read(race_catalogue_path(; archive_dir = tree), String)
         cat = TOML.parse(text)["races"]
-        @test length(cat) == length(Velogames.CLASSICS_RACES_2026) +
-              length(Velogames._STAGE_RACE_VG_SLUGS)
+        @test length(cat) ==
+              length(Velogames.CLASSICS_RACES_2026) + length(Velogames._STAGE_RACE_VG_SLUGS)
         # Everything Python needs to key a file and pick a fetcher.
         @test cat["milano-sanremo"]["format"] == "oneday"
         @test cat["vuelta-a-espana"]["format"] == "stage"
@@ -1442,7 +1454,8 @@ end
     # The narrow re-render: only rider A is in the pool this time, and PCS has
     # moved their rating on.
     archivable = spec(["a"], [99])
-    existing = load_race_snapshot("pcs_specialty", "coppa-sabatini", 2026; archive_dir = tree)
+    existing =
+        load_race_snapshot("pcs_specialty", "coppa-sabatini", 2026; archive_dir = tree)
     fresh = Set(archivable.riderkey)
     kept = filter(r -> !(r.riderkey in fresh), existing)
     merged = vcat(archivable, kept; cols = :union)
@@ -1758,10 +1771,8 @@ end
         # means only "not archived". A backtest asks for three or four prior
         # editions; one missing must not discard the race.
         with_browser_transport(false) do
-            @test Velogames._pcs_race_history_archive_first(
-                "blocked-year-race",
-                [2025],
-            ) === nothing
+            @test Velogames._pcs_race_history_archive_first("blocked-year-race", [2025]) ===
+                  nothing
         end
     finally
         if old_archive === nothing
@@ -1790,7 +1801,11 @@ end
 end
 
 @testset "_apply_pcs_recency!: a PCS block propagates rather than folding into missing recency" begin
-    function Velogames.getpcs_specialty_by_season(slug::String, specialty::Symbol; kwargs...)
+    function Velogames.getpcs_specialty_by_season(
+        slug::String,
+        specialty::Symbol;
+        kwargs...,
+    )
         throw(Velogames.ScrapeBlockedError("simulated block for $slug"))
     end
     try
@@ -2026,7 +2041,13 @@ end
         # back, must not surface the cross-race-sourced rider. A cross-race
         # blend persisted into the own-race file could never be corrected,
         # because `pcs_specialty` is `refetchable = false`.
-        save_race_snapshot(archivable, "pcs_specialty", "own-race", 2026; archive_dir = tree)
+        save_race_snapshot(
+            archivable,
+            "pcs_specialty",
+            "own-race",
+            2026;
+            archive_dir = tree,
+        )
         reloaded = load_race_snapshot("pcs_specialty", "own-race", 2026; archive_dir = tree)
         @test Set(reloaded.riderkey) == Set(["a"])
     end
@@ -2134,8 +2155,11 @@ end
     # three values relative to each other, and relying on the default would
     # make the test fail when the default is retuned.
     rates, sectors = Velogames.compute_breakaway_rates_archive(
-        keys; as_of = Date(2026, 12, 1), history_years = 10,
-        prior_strength = 29.0, archive_dir = dir,
+        keys;
+        as_of = Date(2026, 12, 1),
+        history_years = 10,
+        prior_strength = 29.0,
+        archive_dir = dir,
     )
 
     # The attacker outranks the passenger, and both are pulled toward the field
@@ -2149,18 +2173,27 @@ end
 
     # Weaker shrinkage moves the attacker closer to his raw rate.
     strong, _ = Velogames.compute_breakaway_rates_archive(
-        keys; as_of = Date(2026, 12, 1), history_years = 10,
-        prior_strength = 100.0, archive_dir = dir,
+        keys;
+        as_of = Date(2026, 12, 1),
+        history_years = 10,
+        prior_strength = 100.0,
+        archive_dir = dir,
     )
     weak, _ = Velogames.compute_breakaway_rates_archive(
-        keys; as_of = Date(2026, 12, 1), history_years = 10,
-        prior_strength = 2.0, archive_dir = dir,
+        keys;
+        as_of = Date(2026, 12, 1),
+        history_years = 10,
+        prior_strength = 2.0,
+        archive_dir = dir,
     )
     @test weak[1] > rates[1] > strong[1]
 
     # Temporal integrity: a cutoff before every archived edition sees nothing.
     early, _ = Velogames.compute_breakaway_rates_archive(
-        keys; as_of = Date(2022, 1, 1), history_years = 10, archive_dir = dir,
+        keys;
+        as_of = Date(2022, 1, 1),
+        history_years = 10,
+        archive_dir = dir,
     )
     @test all(iszero, early)
 
@@ -2180,21 +2213,31 @@ end
       <td><div class="svg_shield" title="204 kilometre in a group in front of the peloton"></div></td>
     </tr></table>
     """
-    row = first(eachmatch(Velogames.Cascadia.Selector("tr"),
-                          Velogames.Gumbo.parsehtml(html).root))
+    row = first(
+        eachmatch(Velogames.Cascadia.Selector("tr"), Velogames.Gumbo.parsehtml(html).root),
+    )
     flag, km = Velogames._row_breakaway(row)
     @test flag
     @test km == 204.0
 
-    plain = first(eachmatch(Velogames.Cascadia.Selector("tr"),
-                            Velogames.Gumbo.parsehtml("<table><tr><td>1</td></tr></table>").root))
+    plain = first(
+        eachmatch(
+            Velogames.Cascadia.Selector("tr"),
+            Velogames.Gumbo.parsehtml("<table><tr><td>1</td></tr></table>").root,
+        ),
+    )
     # `missing == missing` is `missing`, not `true` — compare with isequal.
     @test isequal(Velogames._row_breakaway(plain), (false, missing))
 
     # A shield whose title we cannot read is still a breakaway, distance unknown.
-    untitled = first(eachmatch(Velogames.Cascadia.Selector("tr"),
-        Velogames.Gumbo.parsehtml(
-            """<table><tr><td><div class="svg_shield"></div></td></tr></table>""").root))
+    untitled = first(
+        eachmatch(
+            Velogames.Cascadia.Selector("tr"),
+            Velogames.Gumbo.parsehtml(
+                """<table><tr><td><div class="svg_shield"></div></td></tr></table>""",
+            ).root,
+        ),
+    )
     flag2, km2 = Velogames._row_breakaway(untitled)
     @test flag2
     @test ismissing(km2)
@@ -2211,24 +2254,61 @@ end
         breakaway_km = Vector{Union{Float64,Missing}}(missing, length(riders)),
     )
     # Emilia 3 Oct, Bernocchi 5 Oct, Tre Valli 6 Oct, Lombardia 10 Oct; the race is Gran Piemonte, 8 Oct.
-    save_race_snapshot(res(["Old Quit"], [999]), "pcs_results", "giro-dell-emilia", 2026; archive_dir = dir)
-    save_race_snapshot(res(["Re Covered"], [999]), "pcs_results", "coppa-bernocchi", 2026; archive_dir = dir)
+    save_race_snapshot(
+        res(["Old Quit"], [999]),
+        "pcs_results",
+        "giro-dell-emilia",
+        2026;
+        archive_dir = dir,
+    )
+    save_race_snapshot(
+        res(["Re Covered"], [999]),
+        "pcs_results",
+        "coppa-bernocchi",
+        2026;
+        archive_dir = dir,
+    )
     save_race_snapshot(
         res(["Just Quit", "Re Covered", "PIDCOCK Tom"], [999, 4, 999]),
-        "pcs_results", "tre-valli-varesine", 2026; archive_dir = dir,
+        "pcs_results",
+        "tre-valli-varesine",
+        2026;
+        archive_dir = dir,
     )
-    save_race_snapshot(res(["Fut Ure"], [999]), "pcs_results", "il-lombardia", 2026; archive_dir = dir)
+    save_race_snapshot(
+        res(["Fut Ure"], [999]),
+        "pcs_results",
+        "il-lombardia",
+        2026;
+        archive_dir = dir,
+    )
 
-    names = ["Just Quit", "Re Covered", "Old Quit", "Fut Ure", "Thomas Pidcock", "Never Raced"]
+    names =
+        ["Just Quit", "Re Covered", "Old Quit", "Fut Ure", "Thomas Pidcock", "Never Raced"]
     riders = DataFrame(rider = names, riderkey = createkey.(names))
     race = Date(2026, 10, 8)
 
-    m = Velogames.recent_abandon_multiplier(riders, race; window_days = 28, factor = 0.6, archive_dir = dir)
+    m = Velogames.recent_abandon_multiplier(
+        riders,
+        race;
+        window_days = 28,
+        factor = 0.6,
+        archive_dir = dir,
+    )
     @test m == [0.6, 1.0, 0.6, 1.0, 0.6, 1.0]
     # Emilia falls outside a four-day window.
-    m4 = Velogames.recent_abandon_multiplier(riders, race; window_days = 4, factor = 0.6, archive_dir = dir)
+    m4 = Velogames.recent_abandon_multiplier(
+        riders,
+        race;
+        window_days = 4,
+        factor = 0.6,
+        archive_dir = dir,
+    )
     @test m4 == [0.6, 1.0, 1.0, 1.0, 0.6, 1.0]
-    @test all(==(1.0), Velogames.recent_abandon_multiplier(riders, race; factor = 1.0, archive_dir = dir))
+    @test all(
+        ==(1.0),
+        Velogames.recent_abandon_multiplier(riders, race; factor = 1.0, archive_dir = dir),
+    )
 end
 
 @testset "resample_optimise!: vg_multiplier scales a rider's simulated points" begin
@@ -2240,9 +2320,22 @@ end
         strength = [3.0, 2.5, 2.0, 1.5, 1.0, 0.5, 0.0, -0.5],
         uncertainty = fill(0.5, 8),
     )
-    base, _, _ = resample_optimise!(df(), get_scoring(3), build_model_oneday; n_resamples = 50, rng = MersenneTwister(1))
+    base, _, _ = resample_optimise!(
+        df(),
+        get_scoring(3),
+        build_model_oneday;
+        n_resamples = 50,
+        rng = MersenneTwister(1),
+    )
     mult = [0.5; ones(7)]
-    cut, _, _ = resample_optimise!(df(), get_scoring(3), build_model_oneday; n_resamples = 50, rng = MersenneTwister(1), vg_multiplier = mult)
+    cut, _, _ = resample_optimise!(
+        df(),
+        get_scoring(3),
+        build_model_oneday;
+        n_resamples = 50,
+        rng = MersenneTwister(1),
+        vg_multiplier = mult,
+    )
     @test cut.expected_vg_points[1] ≈ 0.5 * base.expected_vg_points[1]
     @test cut.expected_vg_points[2:end] ≈ base.expected_vg_points[2:end]
 end

@@ -197,7 +197,8 @@ function recent_abandon_multiplier(
         )
         for r in eachrow(res)
             prev = get(last_start, r.riderkey, nothing)
-            (prev === nothing || prev[1] < d) && (last_start[r.riderkey] = (d, r.position >= 900))
+            (prev === nothing || prev[1] < d) &&
+                (last_start[r.riderkey] = (d, r.position >= 900))
         end
     end
     flagged = [get(last_start, k, (race_date, false))[2] for k in rider_df.riderkey]
@@ -669,8 +670,8 @@ function _load_pcs_seasons(
         new_rows = filter(
             r ->
                 r.riderkey in wanted &&
-                    !(r.riderkey in covered) &&
-                    !ismissing(r.pcs_points),
+                !(r.riderkey in covered) &&
+                !ismissing(r.pcs_points),
             df,
         )
         isempty(new_rows) && return 0
@@ -847,7 +848,8 @@ function _prepare_rider_data(
                 if hash_applied && n_listed < STARTLIST_MIN_COVERAGE * before
                     @warn "PCS startlist covers $n_listed of $before VG riders — partial, skipping startlist filter"
                 else
-                    riderdf = semijoin(riderdf, startlist_df[:, [:riderkey]], on = :riderkey)
+                    riderdf =
+                        semijoin(riderdf, startlist_df[:, [:riderkey]], on = :riderkey)
                     @info "Filtered to $(nrow(riderdf)) riders confirmed on PCS startlist (removed $(before - nrow(riderdf)))"
                 end
 
@@ -858,7 +860,8 @@ function _prepare_rider_data(
                 pcs_team = Dict(
                     r.riderkey => r.team for r in eachrow(startlist_df) if !isempty(r.team)
                 )
-                riderdf.team = [get(pcs_team, k, t) for (k, t) in zip(riderdf.riderkey, riderdf.team)]
+                riderdf.team =
+                    [get(pcs_team, k, t) for (k, t) in zip(riderdf.riderkey, riderdf.team)]
                 @info "Took trade teams from PCS for $(count(in(keys(pcs_team)), riderdf.riderkey))/$(nrow(riderdf)) riders"
 
                 # Build riderkey → PCS slug mapping from startlist
@@ -1016,14 +1019,12 @@ function _prepare_rider_data(
     if !isempty(config.pcs_slug) && nrow(pcsriderpts) > 0
         archivable_specialty = _archivable_pcs_specialty(pcsriderpts)
         if nrow(archivable_specialty) > 0
-            existing =
-                load_race_snapshot("pcs_specialty", config.pcs_slug, config.year)
+            existing = load_race_snapshot("pcs_specialty", config.pcs_slug, config.year)
             if existing !== nothing
                 fresh = Set(archivable_specialty.riderkey)
                 kept = filter(r -> !(r.riderkey in fresh), existing)
                 if nrow(kept) > 0
-                    archivable_specialty =
-                        vcat(archivable_specialty, kept; cols = :union)
+                    archivable_specialty = vcat(archivable_specialty, kept; cols = :union)
                 end
             end
             _try_archive(
@@ -1159,11 +1160,8 @@ function _prepare_rider_data(
                     # a rider re-fetched this run replaces all of their season
                     # rows instead of doubling them.
                     if nrow(archivable_seasons) > 0
-                        existing = load_race_snapshot(
-                            "pcs_seasons",
-                            config.pcs_slug,
-                            config.year,
-                        )
+                        existing =
+                            load_race_snapshot("pcs_seasons", config.pcs_slug, config.year)
                         if existing !== nothing
                             fresh = Set(archivable_seasons.riderkey)
                             kept = filter(r -> !(r.riderkey in fresh), existing)

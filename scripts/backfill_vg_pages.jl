@@ -45,53 +45,79 @@ const SOURCES = [
         "vg_riders",
         "sixes-superclasico",
         2023,
-        wayback(20251110102026, "https://www.velogames.com/sixes-superclasico/2023/riders.php"),
+        wayback(
+            20251110102026,
+            "https://www.velogames.com/sixes-superclasico/2023/riders.php",
+        ),
     ),
     (
         "vg_racelist",
         "sixes-superclasico",
         2023,
-        wayback(20251206154130, "https://www.velogames.com/sixes-superclasico/2023/races.php"),
+        wayback(
+            20251206154130,
+            "https://www.velogames.com/sixes-superclasico/2023/races.php",
+        ),
     ),
     (
         "vg_riders",
         "sixes-superclasico",
         2024,
-        wayback(20260123195656, "https://www.velogames.com/sixes-superclasico/2024/riders.php"),
+        wayback(
+            20260123195656,
+            "https://www.velogames.com/sixes-superclasico/2024/riders.php",
+        ),
     ),
     (
         "vg_racelist",
         "sixes-superclasico",
         2024,
-        wayback(20250613133916, "https://www.velogames.com/sixes-superclasico/2024/races.php"),
+        wayback(
+            20250613133916,
+            "https://www.velogames.com/sixes-superclasico/2024/races.php",
+        ),
     ),
     (
         "vg_riders",
         "sixes-superclasico",
         2025,
-        wayback(20251216115244, "https://www.velogames.com/sixes-superclasico/2025/riders.php"),
+        wayback(
+            20251216115244,
+            "https://www.velogames.com/sixes-superclasico/2025/riders.php",
+        ),
     ),
     (
         "vg_racelist",
         "sixes-superclasico",
         2025,
-        wayback(20251216182151, "https://www.velogames.com/sixes-superclasico/2025/races.php"),
+        wayback(
+            20251216182151,
+            "https://www.velogames.com/sixes-superclasico/2025/races.php",
+        ),
     ),
-    ("vg_riders", "sixes-classics", 2026, "https://www.velogames.com/sixes-classics/2026/riders.php"),
-    ("vg_racelist", "sixes-classics", 2026, "https://www.velogames.com/sixes-classics/2026/races.php"),
+    (
+        "vg_riders",
+        "sixes-classics",
+        2026,
+        "https://www.velogames.com/sixes-classics/2026/riders.php",
+    ),
+    (
+        "vg_racelist",
+        "sixes-classics",
+        2026,
+        "https://www.velogames.com/sixes-classics/2026/races.php",
+    ),
 ]
 
 # `scores.php` retires with the season too. The Giro's 2025 table was recovered
 # from the Internet Archive; the Tour's and Vuelta's were still live in August
 # 2026 and came from Velogames directly. (pcs_slug, vg_slug, year, url).
-const SCORING_SOURCES = [
-    (
-        "giro-d-italia",
-        "italy",
-        2025,
-        wayback(20260123202431, "https://www.velogames.com/italy/2025/scores.php"),
-    ),
-]
+const SCORING_SOURCES = [(
+    "giro-d-italia",
+    "italy",
+    2025,
+    wayback(20260123202431, "https://www.velogames.com/italy/2025/scores.php"),
+),]
 
 """
 Parse a rider pool the same way `getvg_riders` does, from an arbitrary URL —
@@ -100,8 +126,7 @@ the Wayback copy is the same HTML at a different address.
 function fetch_riders(url::String)
     df = Velogames.gettable(url)
     hasproperty(df, :class) && rename!(df, :class => :classraw)
-    hasproperty(df, :classraw) &&
-        (df.class = lowercase.(replace.(df.classraw, " " => "")))
+    hasproperty(df, :classraw) && (df.class = lowercase.(replace.(df.classraw, " " => "")))
     hasproperty(df, :team) && (df.team = Velogames.unpipe.(df.team))
     df.value = df.points ./ df.cost
     return df
@@ -129,17 +154,34 @@ function main()
                 continue
             end
             save_race_snapshot(df, data_type, slug, year)
-            @printf("%-13s %-22s %-6d archived %d rows × %d cols\n",
-                    data_type, slug, year, nrow(df), ncol(df))
+            @printf(
+                "%-13s %-22s %-6d archived %d rows × %d cols\n",
+                data_type,
+                slug,
+                year,
+                nrow(df),
+                ncol(df)
+            )
         catch e
-            @printf("%-13s %-22s %-6d FAILED: %s\n", data_type, slug, year, sprint(showerror, e))
+            @printf(
+                "%-13s %-22s %-6d FAILED: %s\n",
+                data_type,
+                slug,
+                year,
+                sprint(showerror, e)
+            )
             failures += 1
         end
     end
 
     for (pcs_slug, vg_slug, year, url) in SCORING_SOURCES
         if !FORCE && has_race_snapshot("vg_scoring", pcs_slug, year)
-            @printf("%-13s %-22s %-6d already archived, skipped\n", "vg_scoring", pcs_slug, year)
+            @printf(
+                "%-13s %-22s %-6d already archived, skipped\n",
+                "vg_scoring",
+                pcs_slug,
+                year
+            )
             continue
         end
         if DRY_RUN
@@ -151,7 +193,13 @@ function main()
             Velogames._scrape_vg_scoring(vg_slug, year; pcs_slug = pcs_slug, url = url)
             @printf("%-13s %-22s %-6d archived\n", "vg_scoring", pcs_slug, year)
         catch e
-            @printf("%-13s %-22s %-6d FAILED: %s\n", "vg_scoring", pcs_slug, year, sprint(showerror, e))
+            @printf(
+                "%-13s %-22s %-6d FAILED: %s\n",
+                "vg_scoring",
+                pcs_slug,
+                year,
+                sprint(showerror, e)
+            )
             failures += 1
         end
     end
@@ -179,8 +227,14 @@ function main()
         end
         pct = tot == 0 ? 100.0 : 100cov / tot
         worst = max(worst, 100.0 - pct)
-        @printf("  %d: %d/%d rider-rows (%.1f%%), pool %d riders\n",
-                year, cov, tot, pct, nrow(pool))
+        @printf(
+            "  %d: %d/%d rider-rows (%.1f%%), pool %d riders\n",
+            year,
+            cov,
+            tot,
+            pct,
+            nrow(pool)
+        )
         # Name the uncovered riders rather than reporting a bare percentage: a
         # rider who scored but is absent from the pool is silently dropped from
         # that race's report by the left join, so the gap is invisible downstream.
@@ -190,11 +244,16 @@ function main()
     end
 
     if failures > 0
-        println("\n$failures fetch failure(s) — rerun, or pin a new Internet Archive snapshot.")
+        println(
+            "\n$failures fetch failure(s) — rerun, or pin a new Internet Archive snapshot.",
+        )
         return 1
     end
     if worst > 0.0
-        @printf("\nArchived, with a shortfall of %.1fpp — see the uncovered riders above.\n", worst)
+        @printf(
+            "\nArchived, with a shortfall of %.1fpp — see the uncovered riders above.\n",
+            worst
+        )
         return 0
     end
     println("\nEvery archived one-day result has a cost. The seasons are self-contained.")

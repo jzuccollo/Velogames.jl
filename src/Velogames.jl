@@ -1,7 +1,7 @@
 module Velogames
 
 using HTTP, DataFrames, Cascadia, Gumbo, Unicode, HiGHS, JuMP, Arrow, Dates, JSON3, SHA
-using Random, Statistics, PlotlyBase, TOML
+using Random, Statistics, PlotlyBase, TOML, LibPQ
 
 # Core data retrieval
 export getvg_riders,
@@ -56,7 +56,17 @@ export CacheConfig,
     archive_manifest_matches,
     audit_archive,
     RAW_ARCHIVE_TREES,
-    archive_dir
+    archive_dir,
+    storage_backend,
+    use_postgres,
+    db_url,
+    with_backend,
+    with_db_url,
+    close_db_connection!,
+    save_predictions,
+    load_predictions,
+    import_odds,
+    import_odds_file
 
 # Race setup and metadata
 export setup_race,
@@ -276,6 +286,7 @@ export html_page,
 # pcs_scraper precedes get_data because get_data calls into it.
 include("cache_utils.jl")
 include("utilities.jl")
+include("db.jl")
 include("scoring.jl")
 include("race_helpers.jl")
 include("build_model.jl")
@@ -298,5 +309,9 @@ include("prospective_eval.jl")
 include("report_html.jl")
 include("report_charts.jl")
 include("report_formatters.jl")
+
+function __init__()
+    atexit(close_db_connection!)
+end
 
 end

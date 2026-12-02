@@ -51,6 +51,8 @@ function league_snapshot_dates(
     league_id::AbstractString;
     archive_dir::String = archive_dir(),
 )
+    _use_postgres(archive_dir) &&
+        return db_league_snapshot_dates(game_slug, year, league_id)
     dir = league_raw_dir(game_slug, year, league_id; archive_dir = archive_dir)
     isdir(dir) || return Date[]
     dates = Date[]
@@ -83,6 +85,7 @@ data directory; everything downstream walks this instead, so a league added
 later needs no code change on either side.
 """
 function archived_leagues(; archive_dir::String = archive_dir())
+    _use_postgres(archive_dir) && return db_archived_leagues()
     dir = joinpath(archive_dir, "league", "raw")
     isdir(dir) || return NamedTuple[]
     out = NamedTuple[]
@@ -120,6 +123,16 @@ function save_league_snapshot(
     dry_run::Bool = false,
     archive_dir::String = archive_dir(),
 )
+    if _use_postgres(archive_dir)
+        return db_save_league_snapshot(
+            json_text,
+            game_slug,
+            year,
+            league_id;
+            date = date,
+            dry_run = dry_run,
+        )
+    end
     dates = league_snapshot_dates(game_slug, year, league_id; archive_dir = archive_dir)
     if !isempty(dates)
         newest = league_snapshot_path(
@@ -154,6 +167,9 @@ function load_league_snapshot(
     date::Union{Date,Nothing} = nothing,
     archive_dir::String = archive_dir(),
 )
+    if _use_postgres(archive_dir)
+        return db_load_league_snapshot(game_slug, year, league_id; date = date)
+    end
     if date === nothing
         dates = league_snapshot_dates(game_slug, year, league_id; archive_dir = archive_dir)
         isempty(dates) && return nothing
@@ -583,6 +599,7 @@ Every recorded league winner, across every archived league-season, sorted by
 race then year. Empty when nothing has been recorded.
 """
 function load_league_winners(; archive_dir::String = archive_dir())
+    _use_postgres(archive_dir) && return db_load_league_winners()
     out = NamedTuple[]
     for key in archive_races("league/winners"; archive_dir = archive_dir)
         for year in archive_years("league/winners", key; archive_dir = archive_dir)
@@ -671,6 +688,9 @@ function append_league_winners(
     archive_dir::String = archive_dir(),
 )
     isempty(df) && return nothing
+    if _use_postgres(archive_dir)
+        return db_append_league_winners(df, game_slug, year, league_id)
+    end
     existing = league_winners_frame(game_slug, year, league_id; archive_dir = archive_dir)
     combined = vcat(existing, df; cols = :union)
     save_race_snapshot(
@@ -705,6 +725,9 @@ function remove_league_winner(
     league_id::AbstractString;
     archive_dir::String = archive_dir(),
 )
+    if _use_postgres(archive_dir)
+        return db_remove_league_winner(pcs_slug, game_slug, year, league_id)
+    end
     existing = league_winners_frame(game_slug, year, league_id; archive_dir = archive_dir)
     isempty(existing) && return 0
 
@@ -763,11 +786,23 @@ function derive_league_winners(
     now::DateTime = Dates.now(),
     archive_dir::String = archive_dir(),
 )
-    dates = league_snapshot_dates(game_slug, year, league_id; archive_dir = archive_dir)
-    isempty(dates) && return DataFrame()
-
     recorded = league_winners_frame(game_slug, year, league_id; archive_dir = archive_dir)
     have = Set(String.(recorded.pcs_slug))
+
+    dates = league_snapshot_dates(game_slug, year, league_id; archive_dir = archive_dir)
+    if isempty(dates)
+        if _use_postgres(archive_dir)
+            return _derive_winners_from_league_tables(
+                game_slug,
+                year,
+                league_id,
+                have,
+                min_age_hours,
+                now,
+            )
+        end
+        return DataFrame()
+    end
 
     newest = load_league_snapshot(game_slug, year, league_id; archive_dir = archive_dir)
     series = String(get(newest.meta, :series_type, ""))
@@ -800,6 +835,75 @@ function derive_league_winners(
     return DataFrame()
 end
 
+"""
+Derive winners directly from PostgreSQL `leagues` / `league_catalogues` /
+`league_rosters` (`status = 'final'`) when a league has no dated
+`league_snapshots` rows (e.g. 2027 leagues written directly by `vgleague`).
+Keeps the exact 24-hour classics deadline hold and grand-tour complete-catalogue
++ settling hold.
+"""
+function _derive_winners_from_league_tables(
+    game_slug::AbstractString,
+    year::Integer,
+    league_id::AbstractString,
+    have::Set{String},
+    min_age_hours::Real,
+    now::DateTime,
+)
+    state = db_league_current_state(game_slug, year, league_id)
+    (state === nothing || isempty(state.standings)) && return DataFrame()
+    snap_date = Date(state.latest_ts)
+
+    if state.series_type == "classics"
+        rows = NamedTuple[]
+        seen = copy(have)
+        for g in _race_groups(state.standings)
+            slug = league_race_slug(String(g.race_name[1]))
+            (isempty(slug) || slug in seen) && continue
+            deadline = get(state.deadlines, g.race_number[1], nothing)
+            deadline === nothing && continue
+            (now - deadline) / Hour(1) < min_age_hours && continue
+            row = _winner_row(g, slug, year, snap_date)
+            row === nothing && continue
+            push!(rows, row)
+            push!(seen, slug)
+        end
+        isempty(rows) && return DataFrame()
+        return DataFrame(rows)
+    elseif state.series_type == "grand_tour"
+        slug = get(GT_PCS_SLUG, String(game_slug), "")
+        if isempty(slug)
+            @info "skip $game_slug $year: no PCS slug mapped for that Velogames game (add it to GT_PCS_SLUG)"
+            return DataFrame()
+        end
+        slug in have && return DataFrame()
+        (now - state.latest_ts) / Hour(1) < min_age_hours && return DataFrame()
+        isempty(state.catalogue_nums) && return DataFrame()
+        if !isempty(setdiff(state.catalogue_nums, Set(Int.(state.standings.race_number))))
+            @info "skip $slug $year: not all $(length(state.catalogue_nums)) races of the current catalogue are scored"
+            return DataFrame()
+        end
+        totals = combine(
+            groupby(state.standings, [:username, :teamname]),
+            :score => sum => :score,
+        )
+        top = _top_entrant(totals, :score)
+        top.score <= 0 && return DataFrame()
+        return DataFrame([(;
+            pcs_slug = slug,
+            year = Int(year),
+            race_number = 0,
+            race_name = "",
+            username = String(top.username),
+            teamname = String(top.teamname),
+            score = Float64(top.score),
+            snapshot_date = string(snap_date),
+        )])
+    end
+    @info "skip $game_slug $year: unknown series_type $(repr(state.series_type))"
+    return DataFrame()
+end
+
 """Deadlines by race number, from a snapshot's own catalogue — the only thing in it that dates a classic."""
 function _league_deadlines(snapshot)
     return Dict{Int,DateTime}(
@@ -821,6 +925,7 @@ function _winner_row(g, slug, year, date)
         pcs_slug = slug,
         year = Int(year),
         race_number = Int(g.race_number[1]),
+        race_name = String(g.race_name[1]),
         username = String(top.username),
         teamname = String(top.teamname),
         score = Float64(top.score),

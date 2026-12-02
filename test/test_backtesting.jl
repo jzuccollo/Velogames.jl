@@ -175,11 +175,7 @@
 
         # Secondary target: ρ vs GC standings over the 10 finishers (DNF and
         # missing riders excluded); same swap → ρ = 1 - 12/(10·99).
-        res_gc = backtest_stage_race(
-            data;
-            predictors = ["swap" => swap_pred],
-            target = :gc,
-        )
+        res_gc = backtest_stage_race(data; predictors = ["swap" => swap_pred], target = :gc)
         @test res_gc.n[1] == 10
         @test res_gc.rho[1] == round(1 - 12 / (10 * 99), digits = 3)
 
@@ -235,8 +231,15 @@
         )
         # `actual_total` lives only on `riders`; race_data carries the pre-race
         # frame (leakage hygiene). Predictors read race_data, scoring is Cat 1.
-        fixture(rd) =
-            OneDayBacktestData("test-classic", 2026, nothing, riders, rd, Velogames.get_scoring(1), 1)
+        fixture(rd) = OneDayBacktestData(
+            "test-classic",
+            2026,
+            nothing,
+            riders,
+            rd,
+            Velogames.get_scoring(1),
+            1,
+        )
         base_rd = RaceData(rider_df = select(riders, Not(:actual_total)))
         data = fixture(base_rd)
 
@@ -297,18 +300,21 @@
         # optimum, so the harness scores the constraint set production races
         # under. Stack the six best riders onto one team.
         stacked = copy(riders)
-        stacked.team = ["T1", "T1", "T1", "T1", "T1", "T1", "T2", "T3", "T4", "T5", "T6", "T7"]
+        stacked.team =
+            ["T1", "T1", "T1", "T1", "T1", "T1", "T2", "T3", "T4", "T5", "T6", "T7"]
         stacked_data = OneDayBacktestData(
-            "test-classic", 2026, nothing, stacked,
+            "test-classic",
+            2026,
+            nothing,
+            stacked,
             RaceData(rider_df = select(stacked, Not(:actual_total))),
-            Velogames.get_scoring(1), 1,
+            Velogames.get_scoring(1),
+            1,
         )
-        uncapped = backtest_oneday_race(
-            stacked_data; predictors = [:maxcost], max_per_team = 0,
-        )
-        capped = backtest_oneday_race(
-            stacked_data; predictors = [:maxcost], max_per_team = 2,
-        )
+        uncapped =
+            backtest_oneday_race(stacked_data; predictors = [:maxcost], max_per_team = 0)
+        capped =
+            backtest_oneday_race(stacked_data; predictors = [:maxcost], max_per_team = 2)
         # Uncapped: r01-r06 = 570. Capped: r01+r02 (230, the T1 limit) plus the
         # best four singletons r07-r10 (180) = 410, cost 86 <= 100.
         @test uncapped.optimal_actual[1] == 570.0

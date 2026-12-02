@@ -518,4 +518,3 @@ end
         @test :riderkey in propertynames(result)
     end
 end
-

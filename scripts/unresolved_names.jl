@@ -22,8 +22,15 @@ const YEARS = let arg = findfirst(a -> startswith(a, "--years="), ARGS)
 end
 
 const FIELD_SOURCES = [
-    "odds", "odds_kom", "odds_points", "odds_stagewin",
-    "oracle", "oracle_kom", "oracle_points", "predictions", "pcs_specialty",
+    "odds",
+    "odds_kom",
+    "odds_points",
+    "odds_stagewin",
+    "oracle",
+    "oracle_kom",
+    "oracle_points",
+    "predictions",
+    "pcs_specialty",
 ]
 const UNRESOLVED = (:none, :ambiguous, :collides_exact, :override_refused, :override_absent)
 
@@ -53,7 +60,8 @@ end
 
 function main()
     println("source,race,year,rider,method")
-    for source in FIELD_SOURCES, race in Velogames.archive_races(source),
+    for source in FIELD_SOURCES,
+        race in Velogames.archive_races(source),
         year in Velogames.archive_years(source, race)
 
         YEARS === nothing || year in YEARS || continue
@@ -66,8 +74,13 @@ function main()
         Velogames.race_format(race) == :stage && continue
         for year in Velogames.archive_years("pcs_results", race)
             YEARS === nothing || year in YEARS || continue
-            Velogames.race_completeness(race, year).field_basis == :pool_pcs_filtered || continue
-            pool = Velogames.load_race_snapshot("vg_riders", Velogames.vg_classics_slug(year), year)
+            Velogames.race_completeness(race, year).field_basis == :pool_pcs_filtered ||
+                continue
+            pool = Velogames.load_race_snapshot(
+                "vg_riders",
+                Velogames.vg_classics_slug(year),
+                year,
+            )
             frame = printed_frame("pcs_results", race, year)
             (pool === nothing || frame === nothing) && continue
             emit("pcs_results", race, year, frame, DataFrame(pool))

@@ -459,8 +459,7 @@ function render_assessor(rc::RenderConfig)
         results_archive_type = is_stage ? "vg_stage_totals" : "vg_results"
         local actual_results =
             !isempty(config.pcs_slug) ?
-            load_race_snapshot(results_archive_type, config.pcs_slug, config.year) :
-            nothing
+            load_race_snapshot(results_archive_type, config.pcs_slug, config.year) : nothing
         used_archived_results = actual_results !== nothing && nrow(actual_results) > 0
 
         local actual_race_number = vg_race_number

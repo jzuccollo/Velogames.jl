@@ -398,7 +398,7 @@ const CLASSICS_RACES_2026 = [
         "2026-10-11",
         3,
         "paris-tours",
-        ["kuurne-brussel-kuurne", "eschborn-frankfurt", "scheldeprijs"],
+        ["tro-bro-leon", "gent-wevelgem", "scheldeprijs", "eschborn-frankfurt"],
         234.0,
     ),
     RaceInfo(
@@ -414,7 +414,13 @@ const CLASSICS_RACES_2026 = [
         "2026-10-18",
         3,
         "veneto-classic",
-        ["giro-del-veneto", "gran-piemonte"],
+        [
+            "giro-del-veneto",
+            "coppa-sabatini",
+            "gran-piemonte",
+            "strade-bianche",
+            "trofeo-laigueglia",
+        ],
         174.0,
     ),
 ]
@@ -783,22 +789,25 @@ run is how Dropbox produces a conflicted copy.
 """
 function race_catalogue_text()
     io = IOBuffer()
-    write(io, """
-    # Which Velogames race name is which PCS slug. DO NOT EDIT.
-    #
-    # Derived from CLASSICS_RACES_2026 and _STAGE_RACE_VG_SLUGS in
-    # Velogames.jl's src/race_helpers.jl. Regenerate with
-    # `julia --project scripts/archive_audit.jl --write-races`.
-    #
-    # `squash` is the name reduced to letters and digits with accents stripped;
-    # match a scraped name by squashing it the same way. vgleague's `_squash_tag`
-    # is the Python half, and `vgleague verify-races` checks the two agree.
-    #
-    # `[classics]` is the one-day game's own slug by season, which keys
-    # `vg_riders`, `vg_racelist` and `vg_startlist`. Take the last `from_year`
-    # that is not after the season you want.
+    write(
+        io,
+        """
+# Which Velogames race name is which PCS slug. DO NOT EDIT.
+#
+# Derived from CLASSICS_RACES_2026 and _STAGE_RACE_VG_SLUGS in
+# Velogames.jl's src/race_helpers.jl. Regenerate with
+# `julia --project scripts/archive_audit.jl --write-races`.
+#
+# `squash` is the name reduced to letters and digits with accents stripped;
+# match a scraped name by squashing it the same way. vgleague's `_squash_tag`
+# is the Python half, and `vgleague verify-races` checks the two agree.
+#
+# `[classics]` is the one-day game's own slug by season, which keys
+# `vg_riders`, `vg_racelist` and `vg_startlist`. Take the last `from_year`
+# that is not after the season you want.
 
-    """)
+""",
+    )
     write(io, "[classics]\n")
     write(io, "first_year = $(VG_CLASSICS_FIRST_YEAR)\n")
     write(io, "slugs = [\n")
@@ -839,14 +848,16 @@ end
 race_catalogue_path(; archive_dir::String = archive_dir()) =
     joinpath(archive_dir, "_races.toml")
 
-"""Write `_races.toml` and return its path."""
+"""Write `_races.toml` (Arrow) or sync `races` & `season_game_slugs` (Postgres)."""
 function write_race_catalogue(; archive_dir::String = archive_dir())
+    _use_postgres(archive_dir) && return db_sync_race_catalogue()
     path = race_catalogue_path(; archive_dir = archive_dir)
     return atomic_write(p -> write(p, race_catalogue_text()), path)
 end
 
-"""Whether the exported `_races.toml` is what this code would write."""
+"""Whether the exported `_races.toml` or Postgres `races` catalogue is current."""
 function race_catalogue_matches(; archive_dir::String = archive_dir())
+    _use_postgres(archive_dir) && return db_race_catalogue_matches()
     path = race_catalogue_path(; archive_dir = archive_dir)
     isfile(path) || return false
     return read(path, String) == race_catalogue_text()

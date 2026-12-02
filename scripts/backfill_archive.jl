@@ -69,7 +69,10 @@ end
 
 function backfill_pcs_results(years)
     gaps = missing_pcs_results(years)
-    @printf("pcs_results: %d races have a VG result but no PCS finishing order\n", length(gaps))
+    @printf(
+        "pcs_results: %d races have a VG result but no PCS finishing order\n",
+        length(gaps)
+    )
     for y in sort(unique(g.year for g in gaps))
         @printf("  %d: %d\n", y, count(g -> g.year == y, gaps))
     end
@@ -124,16 +127,20 @@ function rekey_vg_results(years)
             has_race_snapshot("vg_results", r.slug, y) || continue
             df = load_race_snapshot("vg_results", r.slug, y)
             rows = [
-                i for i in 1:nrow(df) if
+                i for i = 1:nrow(df) if
                 createkey(String(df.rider[i])) != String(df.riderkey[i]) &&
-                createkey(String(df.rider[i])) in pool &&
-                String(df.riderkey[i]) ∉ pool
+                    createkey(String(df.rider[i])) in pool &&
+                    String(df.riderkey[i]) ∉ pool
             ]
             isempty(rows) && continue
             for i in rows
                 @printf(
                     "  %-28s %d  %-24s %s → %s\n",
-                    r.slug, y, df.rider[i], df.riderkey[i], createkey(String(df.rider[i]))
+                    r.slug,
+                    y,
+                    df.rider[i],
+                    df.riderkey[i],
+                    createkey(String(df.rider[i]))
                 )
             end
             fixed_rows += length(rows)
@@ -178,10 +185,19 @@ function repair_predictions(years)
         cols = intersect(propertynames(pool), [:riderkey; gaps])
         joined = leftjoin(df, unique(pool[:, cols], :riderkey), on = :riderkey)
         filled = count(!ismissing, joined[!, first(gaps)])
-        @printf("  %-28s %d  %s ← pool: %d/%d riders matched\n",
-                r.slug, y, join(gaps, ", "), filled, nrow(df))
+        @printf(
+            "  %-28s %d  %s ← pool: %d/%d riders matched\n",
+            r.slug,
+            y,
+            join(gaps, ", "),
+            filled,
+            nrow(df)
+        )
         still = missing_mandatory_columns("predictions", joined)
-        isempty(still) || @printf("      still missing (model outputs, not restorable): %s\n", join(still, ", "))
+        isempty(still) || @printf(
+            "      still missing (model outputs, not restorable): %s\n",
+            join(still, ", ")
+        )
 
         RUN || continue
         # Arrow.write, not save_race_snapshot: the frame is still short of the
@@ -210,19 +226,28 @@ function report_other_gaps(years)
     stage = [r for r in all_races() if r.type != :oneday]
     for t in ["vg_scoring", "pcs_stage_profiles", "pcs_gc_results"]
         missing = [
-            "$(r.slug) $y" for r in stage, y in years if
-            has_race_snapshot("vg_stage_totals", r.slug, y) && !has_race_snapshot(t, r.slug, y)
+            "$(r.slug) $y" for
+            r in stage, y in years if has_race_snapshot("vg_stage_totals", r.slug, y) &&
+                !has_race_snapshot(t, r.slug, y)
         ]
-        isempty(missing) || println("  $t missing where the tour was played: ", join(missing, ", "))
+        isempty(missing) ||
+            println("  $t missing where the tour was played: ", join(missing, ", "))
     end
     for t in ["odds", "oracle", "pcs_specialty"]
-        yrs = [y for y in years if any(r -> has_race_snapshot(t, r.slug, y), oneday_races())]
-        println("  $t: present for $(isempty(yrs) ? "no years" : join(yrs, ", ")) — earlier seasons are not recoverable")
+        yrs =
+            [y for y in years if any(r -> has_race_snapshot(t, r.slug, y), oneday_races())]
+        println(
+            "  $t: present for $(isempty(yrs) ? "no years" : join(yrs, ", ")) — earlier seasons are not recoverable",
+        )
     end
 end
 
 function main()
-    println("Years: ", join(YEARS, ", "), RUN ? "  (writing)" : "  (report only — pass --run to write)")
+    println(
+        "Years: ",
+        join(YEARS, ", "),
+        RUN ? "  (writing)" : "  (report only — pass --run to write)",
+    )
     println()
 
     if REPAIR
@@ -235,7 +260,12 @@ function main()
     if REKEY
         println("vg_results rows whose riderkey predates today's createkey:")
         files, rows = rekey_vg_results(YEARS)
-        @printf("\n%d row(s) across %d file(s)%s\n", rows, files, RUN ? " rewritten" : " — pass --run to rewrite")
+        @printf(
+            "\n%d row(s) across %d file(s)%s\n",
+            rows,
+            files,
+            RUN ? " rewritten" : " — pass --run to rewrite"
+        )
         return 0
     end
 
@@ -243,7 +273,9 @@ function main()
     report_other_gaps(YEARS)
     if RUN
         @printf("\nArchived %d, skipped %d.\n", archived, skipped)
-        println("Re-run `julia --project scripts/archive_audit.jl` to confirm the new files are clean.")
+        println(
+            "Re-run `julia --project scripts/archive_audit.jl` to confirm the new files are clean.",
+        )
     end
     return 0
 end
