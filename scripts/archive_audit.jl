@@ -94,19 +94,12 @@ function main(args)
     wrote && return 0
     if "--check" in args
         stale = String[]
-        if !use_postgres()
-            archive_manifest_matches(; archive_dir = root) ||
-                push!(stale, "_manifest.toml (--write-manifest)")
-        end
         race_catalogue_matches(; archive_dir = root) || push!(
             stale,
-            use_postgres() ? "races table (--write-races)" : "_races.toml (--write-races)",
+            "races table (--write-races)",
         )
         if isempty(stale)
-            println(
-                use_postgres() ? "PostgreSQL races catalogue is current" :
-                "_manifest.toml and _races.toml are both current",
-            )
+            println("PostgreSQL races catalogue is current")
             return 0
         end
         for s in stale

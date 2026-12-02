@@ -716,7 +716,7 @@ function RenderConfig(cfg::AbstractDict; repo_root::String, fresh::Bool = false)
         mode,
         get(ta, "vg_race_number", 0),
         my_team,
-        joinpath(archive_dir(), "_inputs", "pcs_breakaways"),
+        isempty(archive_dir()) ? "" : joinpath(archive_dir(), "_inputs", "pcs_breakaways"),
         fresh,
     )
 end

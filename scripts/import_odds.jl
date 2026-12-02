@@ -1,9 +1,8 @@
 #!/usr/bin/env julia
 """
 Parse a pasted bookmaker odds sheet (Oddschecker or Bet365) and write it to the
-PostgreSQL `odds` table (or Arrow snapshot when `VELOGAMES_BACKEND=arrow`),
-preserving exact paste `row_order`, immutable printed `rider`, and
-`riderkey = createkey(rider)`.
+PostgreSQL `odds` table, preserving exact paste `row_order`, immutable printed
+`rider`, and `riderkey = createkey(rider)`.
 
 Usage:
     julia --project scripts/import_odds.jl --race=PCS_SLUG --year=YYYY [--market=winner] [FILE]

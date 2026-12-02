@@ -6,16 +6,13 @@ archive data types, `fetch_runs` provenance/logging, reference tables (`races`,
 `season_game_slugs`), and unified league tables (`leagues`, `league_catalogues`,
 `league_rosters`, `league_winners`, `league_snapshots`).
 
-Supports a temporary backend switch via `VELOGAMES_BACKEND=arrow|postgres`
-for side-by-side parity verification. When unset, defaults to `:postgres`
-whenever `VGLEAGUE_DB_URL` is configured (unless `VELOGAMES_ARCHIVE` is set
-in the environment, e.g. in unit tests pointing at a scratch directory).
+Reads and writes PostgreSQL unconditionally in live usage. Unit tests that pass
+an explicit scratch `VELOGAMES_ARCHIVE` directory (`mktempdir()`) route to that
+directory so tests remain isolated from the database.
 """
 
 const _DB_CONN = Ref{Union{LibPQ.Connection,Nothing}}(nothing)
 const _DB_CONN_URL = Ref{String}("")
-
-const _VALID_BACKENDS = ("arrow", "postgres")
 
 # ---------------------------------------------------------------------------
 # Backend selection and connection management
@@ -68,23 +65,11 @@ end
 """
     storage_backend() -> Symbol
 
-Return the active storage backend: `:postgres` or `:arrow`.
-
-Respects `VELOGAMES_BACKEND=arrow|postgres`. When unset, uses `:arrow` if
-`VELOGAMES_ARCHIVE` is explicitly set in the environment, otherwise `:postgres`
-if `VGLEAGUE_DB_URL` is configured, else `:arrow`.
+Return the active storage backend: `:postgres` (unconditional in live usage),
+or `:arrow` only when `VELOGAMES_ARCHIVE` is explicitly set in the environment
+(e.g. unit tests targeting a scratch directory).
 """
-function storage_backend()::Symbol
-    raw = lowercase(strip(get(ENV, "VELOGAMES_BACKEND", "")))
-    if !isempty(raw)
-        raw in _VALID_BACKENDS || error(
-            "Invalid VELOGAMES_BACKEND=$(repr(raw)); expected one of $(_VALID_BACKENDS)",
-        )
-        return Symbol(raw)
-    end
-    haskey(ENV, "VELOGAMES_ARCHIVE") && return :arrow
-    return has_db_url() ? :postgres : :arrow
-end
+storage_backend()::Symbol = haskey(ENV, "VELOGAMES_ARCHIVE") ? :arrow : :postgres
 
 """Whether archive reads and writes should use PostgreSQL."""
 use_postgres()::Bool = storage_backend() === :postgres
@@ -99,22 +84,9 @@ the active default backend.
 _use_postgres(dir::AbstractString)::Bool = use_postgres() && String(dir) == archive_dir()
 
 """
-    with_backend(f, backend)
-
-Run `f()` with `VELOGAMES_BACKEND` temporarily set to `backend` (`:arrow` or `:postgres`).
-"""
-function with_backend(f::Function, backend::Union{Symbol,AbstractString})
-    b = lowercase(strip(string(backend)))
-    b in _VALID_BACKENDS || error("Invalid backend $(repr(backend))")
-    return withenv("VELOGAMES_BACKEND" => b) do
-        f()
-    end
-end
-
-"""
     with_db_url(f, url)
 
-Run `f()` with `VGLEAGUE_DB_URL` set to `url` and `VELOGAMES_BACKEND="postgres"`.
+Run `f()` with `VGLEAGUE_DB_URL` set to `url` and PostgreSQL active.
 Closes any cached connection before and after so the target database is isolated.
 """
 function with_db_url(f::Function, url::AbstractString)
@@ -122,7 +94,7 @@ function with_db_url(f::Function, url::AbstractString)
     try
         return withenv(
             "VGLEAGUE_DB_URL" => String(url),
-            "VELOGAMES_BACKEND" => "postgres",
+            "VELOGAMES_ARCHIVE" => nothing,
         ) do
             f()
         end
@@ -2603,8 +2575,8 @@ end
     import_odds(text, pcs_slug, year; market="winner", source_url="", archive_dir=archive_dir()) -> DataFrame
 
 Parse pasted Oddschecker / bookmaker odds text and store it in the `odds`
-table (or Arrow snapshot when on the Arrow backend), preserving exact paste
-`row_order`, immutable printed `rider`, and `riderkey = createkey(rider)`.
+table, preserving exact paste `row_order`, immutable printed `rider`, and
+`riderkey = createkey(rider)`.
 
 `market` must be one of `"winner"`, `"points"`, `"kom"`, `"stagewin"`.
 """

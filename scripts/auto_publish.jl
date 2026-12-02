@@ -53,9 +53,7 @@ function main(args)
 
     leagues = archived_leagues()
     isempty(leagues) && error(
-        use_postgres() ?
-        "No leagues found in PostgreSQL (`leagues` / `league_snapshots`) — run `vgleague update` first." :
-        "No league snapshots in $(joinpath(archive_dir(), "league", "raw")) — run scripts/ingest_league.jl first.",
+        "No leagues found in PostgreSQL (`leagues` / `league_snapshots`) — run `vgleague update` first.",
     )
 
     if !isempty(redrive)

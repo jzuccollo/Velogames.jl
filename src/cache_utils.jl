@@ -273,17 +273,13 @@ end
 """
     archive_dir() -> String
 
-Root of the permanent race data archive. `VELOGAMES_ARCHIVE` overrides the
-default `~/Dropbox/code/velogames/archive`.
+Root of a scratch Arrow archive when `VELOGAMES_ARCHIVE` is set (for isolated
+unit tests). Returns `""` otherwise, routing all live calls to PostgreSQL.
 
 A function rather than a `const`: a const is evaluated at precompile time and
 baked into the image, so the environment variable would silently stop working.
 """
-archive_dir() = get(
-    ENV,
-    "VELOGAMES_ARCHIVE",
-    joinpath(homedir(), "Dropbox", "code", "velogames", "archive"),
-)
+archive_dir() = get(ENV, "VELOGAMES_ARCHIVE", "")
 
 """
 Extension every archive file carries. The one place it is written down.

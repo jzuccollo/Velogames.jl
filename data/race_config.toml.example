@@ -80,14 +80,8 @@ my_team = [
 ]
 
 [league]
-# Which league you play in. Read from the archive (league/rosters, league/meta,
-# league/winners) by league_eval.jl and the team assessor.
-#
-# vgleague_data_dir is used by scripts/ingest_league.jl alone; everything else
-# reads the archive. Point it at the *deploy* clone: scraping runs from a launchd
-# job against ~/code/vgleague-deploy, so ~/code/vgleague is a dev clone whose
-# data directory is stale and will silently yield mid-season standings.
-vgleague_data_dir = "~/code/vgleague-deploy/data"
+# Which league you play in. Read from PostgreSQL (league_rosters,
+# league_catalogues, league_winners) by league_eval.jl and the team assessor.
 game_slug = "sixes-classics"
 year = 2026
 league_id = "100737112"

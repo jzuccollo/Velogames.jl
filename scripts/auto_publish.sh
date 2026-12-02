@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Bring the archive up to date for every league race the vgleague scrape has
-# scored: the snapshots, the derived winners, and the ProCyclingStats results.
+# Bring the PostgreSQL archive up to date for every league race the vgleague
+# scrape has scored: the derived winners and the ProCyclingStats results.
 #
 # It renders and deploys nothing: `vgleague build` builds and deploys the whole
 # site from the job that calls this, and this ETL has to run before that build:
 #
-#   ingest-league  scripts/ingest_league.jl   the vgleague scrape into the archive
 #   derive         scripts/auto_publish.jl    each race's winner, from the
 #                                             snapshot contemporaneous with it
-#   ingest-race    scripts/ingest.jl          that race's results into the archive
+#   ingest-race    scripts/ingest.jl          that race's results into Postgres
 #
 # `ingest-vg`, the Velogames half, runs on the vgleague side as `vgleague
-# ingest-all` in the job that fires this hook.
+# ingest-all` in the job that fires this hook, and `vgleague update` writes
+# the unified league tables directly.
 #
-# A failure here leaves the site up: the build runs against the archive as it
+# A failure here leaves the site up: the build runs against PostgreSQL as it
 # stood.
 #
 # Safe to run on every tick.
@@ -26,10 +26,8 @@
 # POST_UPDATE_HOOK points at this path, and a rename that missed that would stop
 # the hook silently.
 #
-# Usage: auto_publish.sh [--dry-run] [--config=PATH] [--min-age-hours=N]
-#                        [--redrive=PCS_SLUG]
-# --dry-run is read-only end to end: it skips the pull and tells the ingest to
-# write nothing.
+# Usage: auto_publish.sh [--dry-run] [--min-age-hours=N] [--redrive=PCS_SLUG]
+# --dry-run is read-only end to end: it skips the pull and writes nothing.
 set -uo pipefail
 
 # The body lives in a function, and `exit` shares the last line with the call,
@@ -41,20 +39,16 @@ main() {
     REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
     cd "$REPO_ROOT" || exit 1
 
-    # Parsed, not forwarded: `--config=` belongs to ingest_league.jl alone, and
-    # auto_publish.jl would otherwise accept and ignore it.
     DRY_RUN=
-    CONFIG_ARG=
     MIN_AGE_ARG=
     REDRIVE_ARG=
     for arg in "$@"; do
         case "$arg" in
             --dry-run)         DRY_RUN=1 ;;
-            --config=*)        CONFIG_ARG="$arg" ;;
             --min-age-hours=*) MIN_AGE_ARG="$arg" ;;
             --redrive=*)       REDRIVE_ARG="$arg" ;;
             *)
-                echo "auto_publish.sh: unrecognised argument $arg (known: --dry-run, --config=PATH, --min-age-hours=N, --redrive=PCS_SLUG)" >&2
+                echo "auto_publish.sh: unrecognised argument $arg (known: --dry-run, --min-age-hours=N, --redrive=PCS_SLUG)" >&2
                 exit 2
                 ;;
         esac
@@ -126,7 +120,7 @@ main() {
     echo "=== $(date '+%Y-%m-%d %H:%M:%S') velogames auto-publish starting in $REPO_ROOT (run $VELOGAMES_RUN_ID) ==="
 
     # The only git operation: fetch the code to run. Nothing is written back —
-    # the winners record lives in the archive — so a git failure cannot wedge
+    # all derived records live in PostgreSQL — so a git failure cannot wedge
     # the next run.
     if [ -z "$DRY_RUN" ]; then
         echo "--- git pull ---"
@@ -135,18 +129,6 @@ main() {
             exit 1
         fi
         sync_manifest_if_project_changed
-    fi
-
-    # Under the legacy Arrow backend, `ingest_league.jl` copied vgleague's
-    # data/*.json into league/raw + league/rosters + league/meta. Under
-    # PostgreSQL, `vgleague update` writes the unified league tables directly,
-    # so that copy step is retired and only runs when VELOGAMES_BACKEND=arrow.
-    if [ "${VELOGAMES_BACKEND:-}" = "arrow" ]; then
-        echo "--- ingesting league snapshots (legacy arrow backend) ---"
-        if ! jl ingest_league.jl ${DRY_RUN:+--dry-run} ${CONFIG_ARG:+"$CONFIG_ARG"}; then
-            echo "ingest_league.jl failed; aborting before anything is derived from it." >&2
-            exit 1
-        fi
     fi
 
     echo "--- deriving league winners ---"
