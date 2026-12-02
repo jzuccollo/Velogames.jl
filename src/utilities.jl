@@ -885,15 +885,23 @@ const RIDER_OVERRIDES_PATH = joinpath(dirname(@__DIR__), "config", "rider_overri
 const _RIDER_OVERRIDES = Dict{String,Vector{RiderOverride}}()
 
 """
-    load_rider_overrides(path = RIDER_OVERRIDES_PATH) -> Vector{RiderOverride}
+    load_rider_overrides(path = nothing) -> Vector{RiderOverride}
 
-The overrides file, read once per session. Missing or malformed is an error;
-vgleague's `matching.parse_overrides` applies the same checks.
+Load rider overrides, cached per database URL when PostgreSQL is active (and no
+explicit `path` is given) or per TOML file path otherwise. Missing or malformed
+is an error; vgleague's `matching.load_overrides` applies the same checks.
 """
-function load_rider_overrides(path::AbstractString = RIDER_OVERRIDES_PATH)
-    get!(_RIDER_OVERRIDES, path) do
-        isfile(path) || error("No rider overrides at $path")
-        parse_rider_overrides(TOML.parsefile(path))
+function load_rider_overrides(path::Union{AbstractString,Nothing} = nothing)
+    if path === nothing && use_postgres()
+        cache_key = "pg:" * db_url()
+        return get!(_RIDER_OVERRIDES, cache_key) do
+            db_load_rider_overrides()
+        end
+    end
+    p = path === nothing ? RIDER_OVERRIDES_PATH : String(path)
+    get!(_RIDER_OVERRIDES, p) do
+        isfile(p) || error("No rider overrides at $p")
+        parse_rider_overrides(TOML.parsefile(p))
     end
 end
 

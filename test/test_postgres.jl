@@ -393,6 +393,23 @@ end
                         test_league_id,
                     )
                 end
+
+                @testset "Rider overrides loaded from PostgreSQL match TOML" begin
+                    pg_ov = Velogames.load_rider_overrides()
+                    toml_ov = Velogames.load_rider_overrides(Velogames.RIDER_OVERRIDES_PATH)
+                    @test length(pg_ov) == length(toml_ov)
+                    @test length(pg_ov) >= 27
+                    for (a, b) in zip(pg_ov, toml_ov)
+                        @test a.kind == b.kind
+                        @test a.printed == b.printed
+                        @test a.rider == b.rider
+                        @test a.source == b.source
+                        @test a.race == b.race
+                        @test a.year == b.year
+                        @test a.reason == b.reason
+                        @test Date(a.reviewed) == Date(b.reviewed)
+                    end
+                end
             end
         finally
             _cleanup_test_rows()

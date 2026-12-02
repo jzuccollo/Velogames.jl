@@ -2650,3 +2650,52 @@ function import_odds_file(
         archive_dir = archive_dir,
     )
 end
+
+# ---------------------------------------------------------------------------
+# Rider name matching overrides (migration 002)
+# ---------------------------------------------------------------------------
+
+"""
+    db_load_rider_overrides() -> Vector{RiderOverride}
+
+Load every reviewed rider override from PostgreSQL `rider_overrides`, in
+insertion order, checking for duplicate scopes just like `parse_rider_overrides`.
+"""
+function db_load_rider_overrides()::Vector{RiderOverride}
+    conn = get_db_connection()
+    df = DataFrame(LibPQ.execute(
+        conn,
+        """
+        SELECT kind, printed, rider, source, pcs_slug, year, reason, reviewed
+        FROM rider_overrides
+        ORDER BY override_id ASC
+        """,
+    ))
+    entries = RiderOverride[]
+    seen = Set{Any}()
+    for row in eachrow(df)
+        kind = Symbol(String(row.kind))
+        printed = String(row.printed)
+        rider = ismissing(row.rider) ? nothing : String(row.rider)
+        source = ismissing(row.source) ? nothing : String(row.source)
+        race = ismissing(row.pcs_slug) ? nothing : String(row.pcs_slug)
+        year = ismissing(row.year) ? nothing : Int(row.year)
+        reason = String(row.reason)
+        reviewed = row.reviewed
+        e = RiderOverride(kind, printed, rider, source, race, year, reason, reviewed)
+        ident = (
+            e.kind,
+            createkey(e.printed),
+            e.source,
+            e.race,
+            e.year,
+            e.kind == :refuse && e.rider !== nothing ? createkey(e.rider) : nothing,
+        )
+        ident in seen && error(
+            "rider overrides: duplicate entry $(repr(e.printed)) ($(e.kind)) in one scope",
+        )
+        push!(seen, ident)
+        push!(entries, e)
+    end
+    return entries
+end
